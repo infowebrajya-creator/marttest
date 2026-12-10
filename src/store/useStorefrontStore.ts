@@ -96,6 +96,8 @@ interface StorefrontState {
   setTipAmount: (tip: number) => void;
   setSelectedAddress: (addr: { label: string; fullAddress: string; pincode: string }) => void;
   loginCustomer: (phone: string, name: string) => Promise<void>;
+  sendCustomerOtp: (phone: string) => Promise<{ ok: boolean; mode: 'sms' | 'direct_fallback'; message?: string }>;
+  verifyCustomerOtp: (phone: string, otp: string, name: string) => Promise<{ ok: boolean; error?: string }>;
   logoutCustomer: () => void;
   loadCustomerData: (phone: string) => Promise<void>;
   saveCustomerAddress: (addr: { label: string; fullAddress: string; landmark?: string; pincode?: string; recipientName?: string }) => Promise<void>;
@@ -358,6 +360,69 @@ export const useStorefrontStore = create<StorefrontState>((set, get) => {
     set({ cart: [], tipAmount: 0 });
   },
 
+  sendCustomerOtp: async (phone) => {
+    const cleanPhone = phone.replace(/\D/g, '').slice(-10);
+    if (cleanPhone.length < 10) {
+      return { ok: false, mode: 'direct_fallback', message: 'Enter a valid 10-digit mobile number.' };
+    }
+    const client = getSupabaseClient();
+    if (!client) {
+      return { ok: true, mode: 'direct_fallback' };
+    }
+    try {
+      const { error } = await client.auth.signInWithOtp({
+        phone: `+91${cleanPhone}`,
+      });
+      if (!error) {
+        return { ok: true, mode: 'sms' };
+      }
+      const msg = String(error.message || '').toLowerCase();
+      // If SMS provider / phone auth isn't enabled yet in Supabase, allow graceful fallback
+      if (
+        msg.includes('phone') ||
+        msg.includes('sms') ||
+        msg.includes('provider') ||
+        msg.includes('disabled') ||
+        msg.includes('unsupported')
+      ) {
+        return {
+          ok: true,
+          mode: 'direct_fallback',
+          message: 'SMS OTP is not enabled in Supabase yet; signed in directly.',
+        };
+      }
+      return { ok: false, mode: 'sms', message: error.message };
+    } catch {
+      return { ok: true, mode: 'direct_fallback' };
+    }
+  },
+
+  verifyCustomerOtp: async (phone, otp, name) => {
+    const cleanPhone = phone.replace(/\D/g, '').slice(-10);
+    const token = otp.replace(/\D/g, '');
+    if (cleanPhone.length < 10 || token.length < 4) {
+      return { ok: false, error: 'Please enter the OTP sent to your mobile.' };
+    }
+    const client = getSupabaseClient();
+    if (!client) {
+      return { ok: false, error: 'Database connection unavailable.' };
+    }
+    try {
+      const { data, error } = await client.auth.verifyOtp({
+        phone: `+91${cleanPhone}`,
+        token,
+        type: 'sms',
+      });
+      if (error || !data?.session) {
+        return { ok: false, error: error?.message || 'Invalid or expired OTP. Please try again.' };
+      }
+      await get().loginCustomer(cleanPhone, name);
+      return { ok: true };
+    } catch (err: any) {
+      return { ok: false, error: err?.message || 'OTP verification failed.' };
+    }
+  },
+
   loginCustomer: async (phone, name) => {
     const cleanPhone = phone.replace(/\D/g, '').slice(-10);
     const cleanName = name.trim() || 'Customer';
@@ -395,6 +460,10 @@ export const useStorefrontStore = create<StorefrontState>((set, get) => {
     try {
       localStorage.removeItem(CUSTOMER_STORAGE_KEY);
     } catch {}
+    const client = getSupabaseClient();
+    if (client) {
+      void client.auth.signOut().catch(() => {});
+    }
     set({ customerPhone: '', customerName: '', savedAddresses: [], orders: [] });
   },
 

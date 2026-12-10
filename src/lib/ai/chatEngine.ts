@@ -1,4 +1,5 @@
 import { SOFTWARE_KNOWLEDGE_BASE } from './softwareKnowledge';
+import { invokeAiProxy } from './aiProxy';
 
 export interface LiveStoreContext {
   totalProducts: number;
@@ -75,10 +76,6 @@ export async function sendQueryToGeminiCopilot(params: {
 }): Promise<AssistantTurnResponse> {
   const { apiKey, history, userQuery, liveContext } = params;
 
-  if (!apiKey || !apiKey.trim()) {
-    throw new Error('No Gemini API Key provided. Please add your free key in Settings or AI Config.');
-  }
-
   // Build ultra-lean single-line live context string (~35 tokens)
   let contextBlock = '';
   if (liveContext) {
@@ -124,18 +121,35 @@ export async function sendQueryToGeminiCopilot(params: {
 
   for (const model of CANDIDATE_MODELS) {
     try {
+      const geminiPayload = {
+        contents,
+        generationConfig: {
+          temperature: 0.1,
+          maxOutputTokens: 140
+        }
+      };
+
+      // Prefer server-side ai-proxy Edge Function so API keys stay off the client
+      const proxiedResult = await invokeAiProxy({
+        provider: 'gemini',
+        model,
+        payload: geminiPayload
+      });
+      const proxiedOutput = proxiedResult?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (proxiedOutput) {
+        return parseActionsFromText(proxiedOutput);
+      }
+
+      if (!apiKey || !apiKey.trim()) {
+        continue;
+      }
+
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey.trim()}`;
 
       const response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents,
-          generationConfig: {
-            temperature: 0.1,
-            maxOutputTokens: 140
-          }
-        })
+        body: JSON.stringify(geminiPayload)
       });
 
       if (!response.ok) {

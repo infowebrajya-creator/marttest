@@ -1,4 +1,5 @@
 import type { UnitType, GstRate } from '../types';
+import { invokeAiProxy } from './ai/aiProxy';
 
 export type BillDocumentType = 'TAX_INVOICE' | 'DELIVERY_CHALLAN' | 'RETAIL_BILL' | 'ESTIMATE';
 
@@ -443,31 +444,48 @@ export async function extractBillWithGemini(
   for (let i = 0; i < modelsToTry.length; i++) {
     const model = modelsToTry[i];
     try {
+      const geminiPayload = {
+        contents: [
+          {
+            parts: [
+              { text: prompt },
+              {
+                inline_data: {
+                  mime_type: mimeType,
+                  data: base64Image
+                }
+              }
+            ]
+          }
+        ],
+        generationConfig: {
+          temperature: 0.1,
+          response_mime_type: 'application/json',
+          response_schema: GEMINI_BILL_RESPONSE_SCHEMA
+        }
+      };
+
+      const proxiedResult = await invokeAiProxy({
+        provider: 'gemini',
+        model,
+        payload: geminiPayload
+      });
+      const proxiedText = proxiedResult?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (proxiedText) {
+        return parseAndSanitizeBillJson(proxiedText, options);
+      }
+
+      if (!apiKey || !apiKey.trim()) {
+        lastError = new Error('No Gemini API key configured and server ai-proxy is unavailable.');
+        continue;
+      }
+
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
 
       const response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                { text: prompt },
-                {
-                  inline_data: {
-                    mime_type: mimeType,
-                    data: base64Image
-                  }
-                }
-              ]
-            }
-          ],
-          generationConfig: {
-            temperature: 0.1,
-            response_mime_type: 'application/json',
-            response_schema: GEMINI_BILL_RESPONSE_SCHEMA
-          }
-        })
+        body: JSON.stringify(geminiPayload)
       });
 
       if (!response.ok) {
@@ -562,32 +580,49 @@ Return ONLY a valid JSON object matching this exact structure:
 
   for (const model of MODELS) {
     try {
+      const openaiPayload = {
+        model,
+        temperature: 0.1,
+        response_format: { type: 'json_object' },
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: `${BILL_EXTRACTION_PROMPT}\n\n${jsonShapeHint}` },
+              {
+                type: 'image_url',
+                image_url: {
+                  url: `data:${mimeType};base64,${base64Image}`,
+                  detail: 'high',
+                },
+              },
+            ],
+          },
+        ],
+      };
+
+      const proxiedResult = await invokeAiProxy({
+        provider: 'openai',
+        model,
+        payload: openaiPayload,
+      });
+      const proxiedText = proxiedResult?.choices?.[0]?.message?.content;
+      if (proxiedText) {
+        return parseAndSanitizeBillJson(proxiedText, options);
+      }
+
+      if (!apiKey || !apiKey.trim()) {
+        lastError = new Error('No OpenAI API key configured and server ai-proxy is unavailable.');
+        continue;
+      }
+
       const response = await fetch('https://api.openai.com/v1/chat/completions', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${apiKey.trim()}`,
         },
-        body: JSON.stringify({
-          model,
-          temperature: 0.1,
-          response_format: { type: 'json_object' },
-          messages: [
-            {
-              role: 'user',
-              content: [
-                { type: 'text', text: `${BILL_EXTRACTION_PROMPT}\n\n${jsonShapeHint}` },
-                {
-                  type: 'image_url',
-                  image_url: {
-                    url: `data:${mimeType};base64,${base64Image}`,
-                    detail: 'high',
-                  },
-                },
-              ],
-            },
-          ],
-        }),
+        body: JSON.stringify(openaiPayload),
       });
 
       if (!response.ok) {

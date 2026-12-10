@@ -53,6 +53,8 @@ export const ShopPage: React.FC = () => {
     setTipAmount,
     setSelectedAddress,
     loginCustomer,
+    sendCustomerOtp,
+    verifyCustomerOtp,
     logoutCustomer,
     loadCustomerData,
     saveCustomerAddress,
@@ -76,6 +78,10 @@ export const ShopPage: React.FC = () => {
   const [pendingCheckoutAfterLogin, setPendingCheckoutAfterLogin] = useState(false);
   const [loginPhoneInput, setLoginPhoneInput] = useState('');
   const [loginNameInput, setLoginNameInput] = useState('');
+  const [loginStep, setLoginStep] = useState<'phone' | 'otp'>('phone');
+  const [loginOtpInput, setLoginOtpInput] = useState('');
+  const [loginError, setLoginError] = useState('');
+  const [isAuthBusy, setIsAuthBusy] = useState(false);
   const [isLocationModalOpen, setIsLocationModalOpen] = useState(false);
   const [locLabel, setLocLabel] = useState(selectedAddress.label || 'Home');
   const [locAddress, setLocAddress] = useState(selectedAddress.fullAddress || '');
@@ -974,17 +980,47 @@ export const ShopPage: React.FC = () => {
           <form
             onSubmit={async (e) => {
               e.preventDefault();
+              if (isAuthBusy) return;
               const cleanPhone = loginPhoneInput.replace(/\D/g, '');
               if (cleanPhone.length < 10) return;
-              await loginCustomer(cleanPhone, loginNameInput);
-              setIsLoginModalOpen(false);
-              if (pendingCheckoutAfterLogin) {
-                setPendingCheckoutAfterLogin(false);
-                if (!selectedAddress.fullAddress || selectedAddress.label === 'Select Location') {
-                  setIsLocationModalOpen(true);
+
+              setLoginError('');
+              setIsAuthBusy(true);
+              try {
+                if (loginStep === 'phone') {
+                  const res = await sendCustomerOtp(cleanPhone);
+                  if (!res.ok) {
+                    setLoginError(res.message || 'Could not send OTP.');
+                    return;
+                  }
+                  if (res.mode === 'sms') {
+                    setLoginStep('otp');
+                    setLoginOtpInput('');
+                    return;
+                  }
+                  // Fallback when Supabase SMS provider isn't configured yet
+                  await loginCustomer(cleanPhone, loginNameInput);
                 } else {
-                  setViewMode('checkout');
+                  const verifyRes = await verifyCustomerOtp(cleanPhone, loginOtpInput, loginNameInput);
+                  if (!verifyRes.ok) {
+                    setLoginError(verifyRes.error || 'Invalid OTP.');
+                    return;
+                  }
                 }
+
+                setLoginStep('phone');
+                setLoginOtpInput('');
+                setIsLoginModalOpen(false);
+                if (pendingCheckoutAfterLogin) {
+                  setPendingCheckoutAfterLogin(false);
+                  if (!selectedAddress.fullAddress || selectedAddress.label === 'Select Location') {
+                    setIsLocationModalOpen(true);
+                  } else {
+                    setViewMode('checkout');
+                  }
+                }
+              } finally {
+                setIsAuthBusy(false);
               }
             }}
             className="bg-white rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl border border-slate-200"
@@ -996,56 +1032,114 @@ export const ShopPage: React.FC = () => {
                 </div>
                 <div>
                   <h3 className="text-base font-black text-slate-900">Sign in to {storeName}</h3>
-                  <p className="text-[11px] text-slate-500">Fast checkout & order tracking</p>
+                  <p className="text-[11px] text-slate-500">
+                    {loginStep === 'otp' ? `Enter OTP sent to +91 ${loginPhoneInput}` : 'Fast checkout & order tracking'}
+                  </p>
                 </div>
               </div>
               <button
                 type="button"
-                onClick={() => setIsLoginModalOpen(false)}
+                onClick={() => {
+                  setLoginStep('phone');
+                  setLoginError('');
+                  setIsLoginModalOpen(false);
+                }}
                 className="text-slate-400 hover:text-slate-700 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="space-y-3">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Mobile Number *</label>
-                <div className="flex items-center border border-slate-300 rounded-xl overflow-hidden focus-within:border-[#0C831F]">
-                  <span className="px-3 py-2.5 bg-slate-50 text-xs font-bold text-slate-600 border-r border-slate-200">
-                    +91
-                  </span>
+            {loginError && (
+              <div className="rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-xs font-semibold text-red-700">
+                {loginError}
+              </div>
+            )}
+
+            {loginStep === 'phone' ? (
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Mobile Number *</label>
+                  <div className="flex items-center border border-slate-300 rounded-xl overflow-hidden focus-within:border-[#0C831F]">
+                    <span className="px-3 py-2.5 bg-slate-50 text-xs font-bold text-slate-600 border-r border-slate-200">
+                      +91
+                    </span>
+                    <input
+                      type="tel"
+                      required
+                      maxLength={10}
+                      value={loginPhoneInput}
+                      onChange={(e) => setLoginPhoneInput(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                      placeholder="10-digit mobile number"
+                      className="flex-1 px-3 py-2.5 text-sm font-mono focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Your Name</label>
                   <input
-                    type="tel"
+                    type="text"
                     required
-                    maxLength={10}
-                    value={loginPhoneInput}
-                    onChange={(e) => setLoginPhoneInput(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                    placeholder="10-digit mobile number"
-                    className="flex-1 px-3 py-2.5 text-sm font-mono focus:outline-none"
+                    value={loginNameInput}
+                    onChange={(e) => setLoginNameInput(e.target.value)}
+                    placeholder="Enter your name"
+                    className="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-xs focus:outline-none focus:border-[#0C831F]"
                   />
                 </div>
               </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Your Name</label>
-                <input
-                  type="text"
-                  required
-                  value={loginNameInput}
-                  onChange={(e) => setLoginNameInput(e.target.value)}
-                  placeholder="Enter your name"
-                  className="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-xs focus:outline-none focus:border-[#0C831F]"
-                />
+            ) : (
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">6-Digit OTP *</label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    required
+                    maxLength={6}
+                    value={loginOtpInput}
+                    onChange={(e) => setLoginOtpInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="Enter 6-digit OTP"
+                    className="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-center text-base font-mono tracking-[0.4em] focus:outline-none focus:border-[#0C831F]"
+                  />
+                </div>
+                <div className="flex items-center justify-between text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLoginStep('phone');
+                      setLoginError('');
+                    }}
+                    className="font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
+                  >
+                    Change number
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isAuthBusy}
+                    onClick={() => void sendCustomerOtp(loginPhoneInput)}
+                    className="font-bold text-[#0C831F] hover:underline cursor-pointer"
+                  >
+                    Resend OTP
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
 
             <button
               type="submit"
-              disabled={loginPhoneInput.replace(/\D/g, '').length < 10}
+              disabled={
+                isAuthBusy ||
+                loginPhoneInput.replace(/\D/g, '').length < 10 ||
+                (loginStep === 'otp' && loginOtpInput.length < 4)
+              }
               className="w-full py-3 rounded-xl bg-[#0C831F] hover:bg-[#096917] disabled:opacity-40 text-white text-sm font-extrabold cursor-pointer"
             >
-              Continue
+              {isAuthBusy
+                ? 'Please wait...'
+                : loginStep === 'otp'
+                  ? 'Verify & Sign In'
+                  : 'Continue'}
             </button>
           </form>
         </div>
