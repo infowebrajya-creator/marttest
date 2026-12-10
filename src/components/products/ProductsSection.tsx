@@ -92,6 +92,10 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
   const [isAutoFetchModalOpen, setIsAutoFetchModalOpen] = useState(false);
   const [isAutoFetching, setIsAutoFetching] = useState(false);
   const [allowNameFallback, setAllowNameFallback] = useState(true);
+  const [mirrorToStorage, setMirrorToStorage] = useState(true);
+  const [serperApiKey, setSerperApiKey] = useState(() => {
+    try { return localStorage.getItem('webrajya_serper_api_key') || ''; } catch { return ''; }
+  });
   const [autoFetchProgress, setAutoFetchProgress] = useState({ done: 0, total: 0, found: 0 });
   const [unmatchedProducts, setUnmatchedProducts] = useState<Product[]>([]);
   const stopAutoFetchRef = useRef(false);
@@ -1562,6 +1566,34 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                     />
                     <span>Also search by product name if barcode is missing/unmatched</span>
                   </label>
+                  <label className="inline-flex items-center gap-2 pt-0.5 font-bold text-blue-950 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      disabled={isAutoFetching}
+                      checked={mirrorToStorage}
+                      onChange={(e) => setMirrorToStorage(e.target.checked)}
+                      className="rounded border-blue-300 text-[#0C831F]"
+                    />
+                    <span>Mirror matched photos to Supabase Storage (permanent CDN links)</span>
+                  </label>
+                </div>
+
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                  <label className="block text-[11px] font-bold text-slate-700">
+                    Serper.dev Google Image API Key <span className="font-normal text-slate-500">(optional — 2,500 free searches for stationery/FMCG)</span>
+                  </label>
+                  <input
+                    type="password"
+                    disabled={isAutoFetching}
+                    value={serperApiKey}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSerperApiKey(val);
+                      try { localStorage.setItem('webrajya_serper_api_key', val); } catch {}
+                    }}
+                    placeholder="Paste Serper API key (or leave blank to use server secret / OpenFoodFacts)"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white focus:outline-none focus:border-[#0C831F]"
+                  />
                 </div>
 
                 {(isAutoFetching || autoFetchProgress.total > 0) && (
@@ -1647,7 +1679,11 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                                 const idx = cursor++;
                                 const prod = targets[idx];
                                 try {
-                                  const info = await autoFetchBestProductMatch(prod.barcode, prod.name, allowNameFallback);
+                                  const info = await autoFetchBestProductMatch(prod.barcode, prod.name, allowNameFallback, {
+                                    sku: prod.sku || prod.id,
+                                    serperApiKey,
+                                    mirrorToStorage
+                                  });
                                   if (info?.imageUrl) {
                                     await updateProduct(prod.id, {
                                       imageUrl: info.imageUrl,

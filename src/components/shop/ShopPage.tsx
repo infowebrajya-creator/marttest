@@ -8,6 +8,7 @@ import { ShopProductCard } from './ShopProductCard';
 import { ShopProductDetailView } from './ShopProductDetailView';
 import { ShopCheckoutView } from './ShopCheckoutView';
 import { ShopAccountView } from './ShopAccountView';
+import { ShopImage } from './ShopImage';
 import { matchesProductFreeText, scoreProductSearchMatch } from '../../utils/formatters';
 import type { OnlineOrder, Product } from '../../types';
 
@@ -549,11 +550,12 @@ export const ShopPage: React.FC = () => {
                       }`}
                     >
                       <div className="w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center overflow-hidden p-1">
-                        {cat.sampleImg ? (
-                          <img src={cat.sampleImg} alt="" className="w-full h-full object-contain" />
-                        ) : (
-                          <Package className="w-5 h-5 text-slate-400" />
-                        )}
+                        <ShopImage
+                          src={cat.sampleImg}
+                          alt=""
+                          className="w-full h-full object-contain"
+                          fallback={<Package className="w-5 h-5 text-slate-400" />}
+                        />
                       </div>
                       <span className="text-[10px] font-bold leading-tight mt-1 line-clamp-2">{cat.name}</span>
                     </button>
@@ -689,13 +691,16 @@ export const ShopPage: React.FC = () => {
                     className="flex flex-col items-center text-center group cursor-pointer"
                   >
                     <div className={`w-full aspect-square rounded-2xl border border-slate-200/80 flex items-center justify-center overflow-hidden p-2 group-hover:border-[#0C831F] transition-colors ${cat.sampleImg ? 'bg-[#EEF4FF]' : getCategoryTint(idx)}`}>
-                      {cat.sampleImg ? (
-                        <img src={cat.sampleImg} alt={cat.name} loading="lazy" className="w-full h-full object-contain" />
-                      ) : (
-                        <span className="text-base sm:text-lg font-black tracking-tight uppercase">
-                          {cat.name.slice(0, 2)}
-                        </span>
-                      )}
+                      <ShopImage
+                        src={cat.sampleImg}
+                        alt={cat.name}
+                        className="w-full h-full object-contain"
+                        fallback={
+                          <span className="text-base sm:text-lg font-black tracking-tight uppercase">
+                            {cat.name.slice(0, 2)}
+                          </span>
+                        }
+                      />
                     </div>
                     <span className="text-[11px] font-bold text-slate-800 mt-1.5 line-clamp-2 leading-tight">
                       {cat.name}
@@ -828,11 +833,12 @@ export const ShopPage: React.FC = () => {
                     {cart.map(({ product, qty }) => (
                       <div key={product.id} className="flex items-center justify-between gap-2.5">
                         <div className="w-12 h-12 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center shrink-0 overflow-hidden">
-                          {product.imageUrl ? (
-                            <img src={product.imageUrl} alt={product.name} className="w-full h-full object-contain p-1" />
-                          ) : (
-                            <Package className="w-5 h-5 text-slate-300" />
-                          )}
+                          <ShopImage
+                            src={product.imageUrl}
+                            alt={product.name}
+                            className="w-full h-full object-contain p-1"
+                            fallback={<Package className="w-5 h-5 text-slate-300" />}
+                          />
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="text-xs font-bold text-slate-900 truncate">{product.name}</div>

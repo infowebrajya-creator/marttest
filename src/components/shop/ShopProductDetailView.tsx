@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import type { Product, ProductBatch } from '../../types';
 import { ShopProductCard } from './ShopProductCard';
+import { ShopImage } from './ShopImage';
 
 interface ShopProductDetailViewProps {
   product: Product;
@@ -84,18 +85,17 @@ export const ShopProductDetailView: React.FC<ShopProductDetailViewProps> = ({
         {/* Left: Image & Thumbnails + Product Details */}
         <div className="space-y-4">
           <div className="aspect-square rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-center p-6 overflow-hidden">
-            {images.length > 0 ? (
-              <img
-                src={images[Math.min(selectedImgIdx, images.length - 1)]}
-                alt={product.name}
-                className="w-full h-full object-contain"
-              />
-            ) : (
-              <div className="flex flex-col items-center text-slate-300">
-                <Package className="w-20 h-20" />
-                <span className="text-xs font-bold uppercase mt-2 text-slate-400">{product.category}</span>
-              </div>
-            )}
+            <ShopImage
+              src={images.length > 0 ? images[Math.min(selectedImgIdx, images.length - 1)] : undefined}
+              alt={product.name}
+              className="w-full h-full object-contain"
+              fallback={
+                <div className="flex flex-col items-center text-slate-300">
+                  <Package className="w-20 h-20" />
+                  <span className="text-xs font-bold uppercase mt-2 text-slate-400">{product.category}</span>
+                </div>
+              }
+            />
           </div>
 
           {images.length > 1 && (
@@ -109,7 +109,7 @@ export const ShopProductDetailView: React.FC<ShopProductDetailViewProps> = ({
                     selectedImgIdx === idx ? 'border-[#0C831F]' : 'border-slate-200'
                   }`}
                 >
-                  <img src={url} alt="" className="w-full h-full object-contain" />
+                  <ShopImage src={url} alt="" className="w-full h-full object-contain" fallback={<Package className="w-5 h-5 text-slate-300" />} />
                 </button>
               ))}
             </div>

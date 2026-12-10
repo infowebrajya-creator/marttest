@@ -1,9 +1,17 @@
+import { getSupabaseClient } from './supabase';
+
 export interface FetchedProductCandidate {
   name: string;
   brand?: string;
   quantity?: string;
   imageUrl: string;
   description?: string;
+}
+
+export interface AutoFetchOptions {
+  sku?: string;
+  serperApiKey?: string;
+  mirrorToStorage?: boolean;
 }
 
 export function cleanProductNameForSearch(rawName: string): string {
@@ -84,18 +92,143 @@ export async function searchProductImagesByName(query: string): Promise<FetchedP
   }
 }
 
+export async function searchImageViaSerper(
+  query: string,
+  serperApiKey: string
+): Promise<string | null> {
+  const key = serperApiKey.trim();
+  if (!key || !query.trim()) return null;
+  try {
+    const res = await fetch('https://google.serper.dev/images', {
+      method: 'POST',
+      headers: {
+        'X-API-KEY': key,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ q: query.trim(), gl: 'in', num: 5 }),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const imgs = Array.isArray(data?.images) ? data.images : [];
+    const firstHttps = imgs.find((i: any) => typeof i?.imageUrl === 'string' && i.imageUrl.startsWith('https://'));
+    return firstHttps?.imageUrl || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Tries to mirror an external image URL into Supabase Storage (`product-images` bucket)
+ * using the `product-image-sync` Edge Function first (zero CORS), then best-effort browser upload.
+ */
+export async function mirrorImageToSupabaseStorage(
+  sourceImageUrl: string,
+  sku: string
+): Promise<string> {
+  if (!sourceImageUrl || !sourceImageUrl.startsWith('https://')) return sourceImageUrl;
+  // Already hosted on our Supabase Storage
+  if (sourceImageUrl.includes('/storage/v1/object/public/product-images/')) {
+    return sourceImageUrl;
+  }
+
+  const client = getSupabaseClient();
+  if (!client) return sourceImageUrl;
+
+  try {
+    const { data, error } = await client.functions.invoke('product-image-sync', {
+      body: { sku, sourceImageUrl, mirrorToStorage: true },
+    });
+    if (!error && data?.imageUrl) {
+      return data.imageUrl;
+    }
+  } catch {
+    // Edge function not deployed yet; try best-effort client-side upload if CORS permits
+  }
+
+  try {
+    const res = await fetch(sourceImageUrl);
+    if (!res.ok) return sourceImageUrl;
+    const blob = await res.blob();
+    if (!blob.type.startsWith('image/') || blob.size < 800 || blob.size > 5_000_000) {
+      return sourceImageUrl;
+    }
+    const ext = blob.type.includes('png') ? 'png' : blob.type.includes('webp') ? 'webp' : 'jpg';
+    const safeSku = (sku || `prod_${Date.now()}`).replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80);
+    const path = `${safeSku}.${ext}`;
+    const { error } = await client.storage.from('product-images').upload(path, blob, {
+      contentType: blob.type,
+      upsert: true,
+    });
+    if (error) return sourceImageUrl;
+    const { data: pub } = client.storage.from('product-images').getPublicUrl(path);
+    return pub?.publicUrl || sourceImageUrl;
+  } catch {
+    return sourceImageUrl;
+  }
+}
+
 export async function autoFetchBestProductMatch(
   barcode: string,
   name: string,
-  allowNameFallback = true
+  allowNameFallback = true,
+  options?: AutoFetchOptions
 ): Promise<FetchedProductCandidate | null> {
+  const sku = options?.sku || barcode || name;
+  const mirror = options?.mirrorToStorage !== false;
+  let matched: FetchedProductCandidate | null = null;
+
   if (barcode && barcode.trim().length >= 6) {
-    const byBarcode = await fetchProductInfoByBarcode(barcode);
-    if (byBarcode) return byBarcode;
+    matched = await fetchProductInfoByBarcode(barcode);
   }
-  if (allowNameFallback && name && name.trim().length >= 3) {
+
+  // Try server-side Edge Function (supports Serper / Google CSE secrets + auto-mirroring)
+  if (!matched && allowNameFallback) {
+    const client = getSupabaseClient();
+    if (client) {
+      try {
+        const { data, error } = await client.functions.invoke('product-image-sync', {
+          body: {
+            sku,
+            name,
+            barcode,
+            serperApiKey: options?.serperApiKey?.trim() || undefined,
+            mirrorToStorage: mirror,
+          },
+        });
+        if (!error && data?.imageUrl) {
+          return {
+            name: name || barcode,
+            imageUrl: data.imageUrl,
+          };
+        }
+      } catch {
+        // Edge Function not deployed yet; continue to client fallbacks
+      }
+    }
+  }
+
+  // Client-side Serper.dev image search (when user supplies a Serper API key directly)
+  if (!matched && allowNameFallback && options?.serperApiKey?.trim()) {
+    const clean = cleanProductNameForSearch(name) || name.trim();
+    const q = barcode && barcode.trim().length >= 8 ? `${barcode.trim()} ${clean}` : `${clean} India product`;
+    const serperUrl = await searchImageViaSerper(q, options.serperApiKey);
+    if (serperUrl) {
+      matched = { name: name || barcode, imageUrl: serperUrl };
+    }
+  }
+
+  // Free OpenFoodFacts name search fallback
+  if (!matched && allowNameFallback && name && name.trim().length >= 3) {
     const byName = await searchProductImagesByName(name);
-    if (byName.length > 0) return byName[0];
+    if (byName.length > 0) matched = byName[0];
   }
-  return null;
+
+  if (matched && mirror) {
+    matched = {
+      ...matched,
+      imageUrl: await mirrorImageToSupabaseStorage(matched.imageUrl, sku),
+    };
+  }
+
+  return matched;
 }

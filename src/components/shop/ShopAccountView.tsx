@@ -3,6 +3,7 @@ import {
   MapPin, Package, LogOut, Plus, Trash2, CheckCircle2, Clock, Truck, ChevronLeft, RefreshCw
 } from 'lucide-react';
 import type { CustomerAddress, OnlineOrder } from '../../types';
+import { ShopImage } from './ShopImage';
 
 interface ShopAccountViewProps {
   customerPhone: string;
@@ -171,11 +172,12 @@ export const ShopAccountView: React.FC<ShopAccountViewProps> = ({
                               className="w-14 h-14 rounded-xl border border-slate-200 bg-slate-50 p-1 flex flex-col items-center justify-center shrink-0"
                               title={`${it.productName} × ${it.qty}`}
                             >
-                              {it.imageUrl ? (
-                                <img src={it.imageUrl} alt="" className="w-9 h-9 object-contain" />
-                              ) : (
-                                <Package className="w-5 h-5 text-slate-300" />
-                              )}
+                              <ShopImage
+                                src={it.imageUrl}
+                                alt=""
+                                className="w-9 h-9 object-contain"
+                                fallback={<Package className="w-5 h-5 text-slate-300" />}
+                              />
                               <span className="text-[9px] font-bold text-slate-600 truncate w-full text-center">
                                 ×{it.qty}
                               </span>

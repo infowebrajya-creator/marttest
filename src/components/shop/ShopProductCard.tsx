@@ -1,6 +1,7 @@
 import React from 'react';
 import { Clock, Package, Plus, Minus } from 'lucide-react';
 import type { Product } from '../../types';
+import { ShopImage } from './ShopImage';
 
 interface ShopProductCardProps {
   product: Product;
@@ -43,23 +44,21 @@ export const ShopProductCard: React.FC<ShopProductCardProps> = ({
         onClick={() => onSelectProduct?.(product)}
         className="w-full aspect-square rounded-xl bg-slate-50 flex items-center justify-center overflow-hidden mb-2 cursor-pointer group"
       >
-        {product.imageUrl ? (
-          <img
-            src={product.imageUrl}
-            alt={product.name}
-            loading="lazy"
-            className={`w-full h-full object-contain p-2 transition-transform duration-200 group-hover:scale-105 ${
-              isOut ? 'opacity-45 grayscale' : ''
-            }`}
-          />
-        ) : (
-          <div className="flex flex-col items-center justify-center text-slate-300 p-3">
-            <Package className="w-10 h-10" />
-            <span className="text-[9px] font-bold uppercase mt-1 text-slate-400 truncate max-w-[90px]">
-              {product.category}
-            </span>
-          </div>
-        )}
+        <ShopImage
+          src={product.imageUrl}
+          alt={product.name}
+          className={`w-full h-full object-contain p-2 transition-transform duration-200 group-hover:scale-105 ${
+            isOut ? 'opacity-45 grayscale' : ''
+          }`}
+          fallback={
+            <div className="flex flex-col items-center justify-center text-slate-300 p-3">
+              <Package className="w-10 h-10" />
+              <span className="text-[9px] font-bold uppercase mt-1 text-slate-400 truncate max-w-[90px]">
+                {product.category}
+              </span>
+            </div>
+          }
+        />
       </button>
 
       {/* Body */}

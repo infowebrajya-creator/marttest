@@ -3,6 +3,7 @@ import { BrowserQRCodeSvgWriter } from '@zxing/library';
 import { ChevronDown, ChevronLeft, Banknote, QrCode, MapPin, Package, CheckCircle2 } from 'lucide-react';
 import type { ShopCartItem } from '../../store/useStorefrontStore';
 import type { OnlineOrderPaymentMode } from '../../types';
+import { ShopImage } from './ShopImage';
 
 interface ShopCheckoutViewProps {
   storeName: string;
@@ -209,11 +210,12 @@ export const ShopCheckoutView: React.FC<ShopCheckoutViewProps> = ({
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="font-bold text-slate-500">{qty}×</span>
                   <div className="w-7 h-7 rounded bg-slate-50 border border-slate-100 flex items-center justify-center shrink-0 overflow-hidden">
-                    {product.imageUrl ? (
-                      <img src={product.imageUrl} alt="" className="w-full h-full object-contain" />
-                    ) : (
-                      <Package className="w-3.5 h-3.5 text-slate-300" />
-                    )}
+                    <ShopImage
+                      src={product.imageUrl}
+                      alt=""
+                      className="w-full h-full object-contain"
+                      fallback={<Package className="w-3.5 h-3.5 text-slate-300" />}
+                    />
                   </div>
                   <span className="truncate font-medium text-slate-800">{product.name}</span>
                 </div>
