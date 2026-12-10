@@ -1,8 +1,13 @@
-import { StrictMode } from 'react'
+import { StrictMode, Suspense, lazy } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import { App } from './App.tsx'
 import { ErrorBoundary } from './components/common/ErrorBoundary.tsx'
+
+const ShopPage = lazy(() => import('./components/shop/ShopPage.tsx').then((m) => ({ default: m.ShopPage })));
+const isShopRoute =
+  typeof window !== 'undefined' &&
+  (window.location.pathname.startsWith('/shop') || window.location.hash.startsWith('#shop'));
 
 // Guarantee offline local database persistence against browser auto-eviction
 if (typeof navigator !== 'undefined' && navigator.storage && navigator.storage.persist) {
@@ -58,7 +63,13 @@ if (typeof document !== 'undefined') {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
-      <App />
+      {isShopRoute ? (
+        <Suspense fallback={<div className="min-h-screen bg-[#F7F8FA] flex items-center justify-center text-sm font-bold text-slate-600">Loading Storefront...</div>}>
+          <ShopPage />
+        </Suspense>
+      ) : (
+        <App />
+      )}
     </ErrorBoundary>
   </StrictMode>,
 )

@@ -17,6 +17,7 @@ import {
 } from './store/useAuthStore';
 import { ROLE_PERMISSION_PRESETS } from './store/useStaffStore';
 import { useKeyboardShortcuts } from './utils/keyboard';
+import { playBeep } from './utils/audio';
 import { useProductStore, isDemoStationeryProduct } from './store/useProductStore';
 import { useBatchStore } from './store/useBatchStore';
 import { useCustomerStore } from './store/useCustomerStore';
@@ -37,6 +38,8 @@ const CustomersSection = lazy(() => import('./components/customers/CustomersSect
 const SalesSection = lazy(() => import('./components/sales/SalesSection').then(m => ({ default: m.SalesSection })));
 const PromotionsSection = lazy(() => import('./components/promotions/PromotionsSection').then(m => ({ default: m.PromotionsSection })));
 const SettingsSection = lazy(() => import('./components/settings/SettingsSection').then(m => ({ default: m.SettingsSection })));
+const OnlineOrdersSection = lazy(() => import('./components/onlineOrders/OnlineOrdersSection').then(m => ({ default: m.OnlineOrdersSection })));
+const OnlineOrdersModal = lazy(() => import('./components/billing/OnlineOrdersModal').then(m => ({ default: m.OnlineOrdersModal })));
 
 class WorkspaceErrorBoundary extends Component<
   { children: React.ReactNode; onReset: () => void },
@@ -85,9 +88,9 @@ const MultiDeviceSyncModal = lazy(() => import('./components/common/MultiDeviceS
 const EssentialReportsModal = lazy(() => import('./components/common/EssentialReportsModal').then(m => ({ default: m.EssentialReportsModal })));
 const InventoryChangeLogModal = lazy(() => import('./components/inventory/InventoryChangeLogModal').then(m => ({ default: m.InventoryChangeLogModal })));
 
-export type MainSection = 'billing' | 'products' | 'inventory' | 'customers' | 'sales' | 'promotions' | 'settings';
+export type MainSection = 'billing' | 'online_orders' | 'products' | 'inventory' | 'customers' | 'sales' | 'promotions' | 'settings';
 
-const VALID_SECTIONS: MainSection[] = ['billing', 'products', 'inventory', 'customers', 'sales', 'promotions', 'settings'];
+const VALID_SECTIONS: MainSection[] = ['billing', 'online_orders', 'products', 'inventory', 'customers', 'sales', 'promotions', 'settings'];
 
 function getInitialSection(): MainSection {
   // Always open on the Invoicing counter as the primary main home page
@@ -106,6 +109,54 @@ export function App() {
   const { openClosingModal, resetLoginGate } = useCashSessionStore();
   const [isMobileMoreOpen, setIsMobileMoreOpen] = useState(false);
   const [isInventoryChangeLogOpen, setIsInventoryChangeLogOpen] = useState(false);
+  const [isOnlineOrdersOpen, setIsOnlineOrdersOpen] = useState(false);
+  const [pendingOnlineOrders, setPendingOnlineOrders] = useState(0);
+
+  // Live Supabase Realtime listener for incoming /shop online orders
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const client = getSupabaseClient();
+    if (!client) return;
+
+    const refreshPendingCount = async () => {
+      try {
+        const { count } = await client
+          .from('online_orders')
+          .select('id', { count: 'exact', head: true })
+          .in('order_status', ['placed', 'accepted', 'packing', 'out_for_delivery']);
+        if (typeof count === 'number') setPendingOnlineOrders(count);
+      } catch {
+        // Ignore if online_orders migration not yet applied
+      }
+    };
+
+    void refreshPendingCount();
+
+    const channel = client
+      .channel('pos-online-orders-alerts')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'online_orders' },
+        (payload: any) => {
+          void refreshPendingCount();
+          if (payload?.eventType === 'INSERT') {
+            playBeep();
+            const ordNum = payload.new?.order_number || 'New Order';
+            const amt = payload.new?.grand_total ? `₹${Number(payload.new.grand_total).toFixed(0)}` : '';
+            window.dispatchEvent(
+              new CustomEvent('webrajya_online_order_toast', {
+                detail: { orderNumber: ordNum, amount: amt }
+              })
+            );
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      void client.removeChannel(channel);
+    };
+  }, [isAuthenticated]);
 
   useEffect(() => {
     if (!isAuthenticated || !user) {
@@ -468,6 +519,7 @@ export function App() {
 
   const allNavItems: { id: MainSection; label: string; icon: React.ReactNode; shortcut: string; adminOnly?: boolean }[] = [
     { id: 'billing', label: 'Invoicing', icon: <ShoppingCart className="w-4 h-4 text-current" />, shortcut: 'F2' },
+    { id: 'online_orders', label: 'Online Orders', icon: <ShoppingBag className="w-4 h-4 text-current" />, shortcut: '' },
     { id: 'products', label: 'Products', icon: <Package className="w-4 h-4 text-current" />, shortcut: '' },
     { id: 'inventory', label: 'Stock', icon: <Boxes className="w-4 h-4 text-current" />, shortcut: '' },
     { id: 'customers', label: 'Khata', icon: <Users className="w-4 h-4 text-current" />, shortcut: '' },
@@ -475,7 +527,11 @@ export function App() {
     { id: 'promotions', label: 'Offers', icon: <Tag className="w-4 h-4 text-current" />, shortcut: '' },
     { id: 'settings', label: 'Settings', icon: <Settings className="w-4 h-4 text-current" />, shortcut: '', adminOnly: true },
   ];
-  const navItems = allNavItems.filter((item) => effectivePermissions[item.id] !== false);
+  const navItems = allNavItems.filter((item) =>
+    item.id === 'online_orders'
+      ? effectivePermissions.billing !== false
+      : (effectivePermissions as unknown as Record<string, boolean | undefined>)[item.id] !== false
+  );
   const desktopNavItems = navItems.filter((item) => item.id !== 'settings');
   const canAccessSettings = effectivePermissions['settings'] !== false;
 
@@ -531,6 +587,11 @@ export function App() {
                 {item.id === 'billing' && cartItemsCount > 0 && (
                   <span className="min-w-[18px] h-[18px] px-1.5 rounded-full bg-[#E5484D] text-white text-[10px] tabular-nums font-bold flex items-center justify-center">
                     {cartItemsCount}
+                  </span>
+                )}
+                {item.id === 'online_orders' && pendingOnlineOrders > 0 && (
+                  <span className="min-w-[18px] h-[18px] px-1.5 rounded-full bg-[#0C831F] text-white text-[10px] tabular-nums font-bold flex items-center justify-center">
+                    {pendingOnlineOrders}
                   </span>
                 )}
                 {item.id === 'inventory' && lowStockCount > 0 && (
@@ -680,6 +741,36 @@ export function App() {
                       </div>
                     </div>
                   )}
+
+                  {/* Online Store Orders */}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      navigateToSection('online_orders');
+                      setIsToolsMenuOpen(false);
+                    }}
+                    className="w-full flex items-center gap-3 p-2 rounded-lg text-left hover:bg-emerald-50 border border-transparent hover:border-emerald-200 transition-all group cursor-pointer"
+                  >
+                    <div className="w-9 h-9 rounded-lg bg-emerald-100 text-emerald-700 border border-emerald-200 flex items-center justify-center shrink-0 group-hover:bg-[#0C831F] group-hover:text-white transition-colors">
+                      <ShoppingBag className="w-4 h-4" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-bold text-xs text-slate-800 group-hover:text-emerald-950">
+                          Online Orders
+                        </span>
+                        <span className={`text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded ${
+                          pendingOnlineOrders > 0 ? 'bg-[#0C831F] text-white' : 'bg-emerald-100 text-emerald-800'
+                        }`}>
+                          {pendingOnlineOrders > 0 ? `${pendingOnlineOrders} Active` : '/shop'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                        Manage Blinkit-style /shop orders & deliveries
+                      </p>
+                    </div>
+                  </button>
 
                   {/* Reports Quick Hub */}
                   <button
@@ -925,6 +1016,12 @@ export function App() {
               </div>
             ) : (
               <>
+                {activeSection === 'online_orders' && (
+                  <OnlineOrdersSection
+                    onToast={addToast}
+                    onPendingCountChange={setPendingOnlineOrders}
+                  />
+                )}
                 {activeSection === 'products' && (
                   <ProductsSection 
                     onToast={addToast} 
@@ -992,7 +1089,7 @@ export function App() {
           type="button"
           onClick={() => setIsMobileMoreOpen((prev) => !prev)}
           className={`relative flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[10px] font-bold transition-all cursor-pointer flex-1 active:scale-95 ${
-            isMobileMoreOpen || ['products', 'promotions', 'settings'].includes(activeSection)
+            isMobileMoreOpen || ['online_orders', 'products', 'promotions', 'settings'].includes(activeSection)
               ? 'bg-[#2161E8] text-white shadow-xs font-black'
               : 'text-blue-200/80 hover:text-white'
           }`}
@@ -1141,6 +1238,15 @@ export function App() {
             isOpen={isInventoryChangeLogOpen}
             onClose={() => setIsInventoryChangeLogOpen(false)}
             onToast={addToast}
+          />
+        )}
+
+        {isOnlineOrdersOpen && (
+          <OnlineOrdersModal
+            isOpen={isOnlineOrdersOpen}
+            onClose={() => setIsOnlineOrdersOpen(false)}
+            onToast={addToast}
+            onPendingCountChange={setPendingOnlineOrders}
           />
         )}
 

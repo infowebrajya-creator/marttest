@@ -32,6 +32,12 @@ export interface Product {
   hasSerialTracking?: boolean;
   alternateBarcodes?: string[];
   serialNumbers?: string[];
+  imageUrl?: string;
+  galleryUrls?: string[];
+  description?: string;
+  subCategory?: string;
+  isOnlineVisible?: boolean;
+  maxOnlineQty?: number;
 }
 
 export type ProductSerialStatus = 'in_stock' | 'sold' | 'damaged' | 'returned';
@@ -464,5 +470,91 @@ export interface DailyRegisterData {
   expenses: PettyExpense[];
   notes?: string;
   closedAt?: string;
+}
+
+export interface DeliverySettings {
+  isStoreOnline: boolean;
+  etaMinutes: number;
+  minOrderAmount: number;
+  freeDeliveryThreshold: number;
+  deliveryFee: number;
+  handlingFee: number;
+  serviceablePincodes: string[];
+  openTime: string;
+  closeTime: string;
+  heroBannerTitle: string;
+  heroBannerSubtitle: string;
+}
+
+export interface CustomerAddress {
+  id: string;
+  customerId?: string;
+  phone: string;
+  label: 'Home' | 'Work' | 'Hotel' | 'Other' | string;
+  recipientName?: string;
+  fullAddress: string;
+  landmark?: string;
+  pincode?: string;
+  lat?: number;
+  lng?: number;
+  isDefault?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type OnlineOrderStatus =
+  | 'placed'
+  | 'accepted'
+  | 'packing'
+  | 'out_for_delivery'
+  | 'delivered'
+  | 'cancelled';
+
+export type OnlineOrderPaymentMode = 'cod' | 'upi' | 'card' | 'khata';
+
+export interface OnlineOrderItem {
+  id: string;
+  orderId: string;
+  productId: string;
+  productName: string;
+  sku?: string;
+  unit: string;
+  packInfo?: string;
+  imageUrl?: string;
+  qty: number;
+  mrp: number;
+  unitRate: number;
+  totalAmount: number;
+}
+
+export interface OnlineOrder {
+  id: string;
+  orderNumber: string;
+  customerId?: string;
+  phone: string;
+  customerName: string;
+  addressSnapshot: {
+    label: string;
+    fullAddress: string;
+    landmark?: string;
+    pincode?: string;
+  };
+  itemsTotal: number;
+  savingsTotal: number;
+  deliveryFee: number;
+  handlingFee: number;
+  tipAmount: number;
+  grandTotal: number;
+  paymentMode: OnlineOrderPaymentMode;
+  paymentStatus: 'pending' | 'paid' | 'failed';
+  paymentRef?: string;
+  orderStatus: OnlineOrderStatus;
+  etaMinutes: number;
+  assignedRider?: string;
+  invoiceId?: string;
+  notes?: string;
+  items: OnlineOrderItem[];
+  createdAt: string;
+  updatedAt: string;
 }
 

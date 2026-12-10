@@ -19,6 +19,13 @@ import { matchesProductFreeText, scoreProductSearchMatch } from '../../utils/for
 import type { Product, UnitType, GstRate, TaxType } from '../../types';
 import { ProductSchema } from '../../utils/validation';
 import { runProductsImportTestSuite, TestCaseResult } from '../../lib/importTester';
+import { getSupabaseClient } from '../../lib/supabase';
+import {
+  fetchProductInfoByBarcode,
+  searchProductImagesByName,
+  autoFetchBestProductMatch,
+  type FetchedProductCandidate
+} from '../../lib/productImageFetcher';
 
 interface ProductsSectionProps {
   onToast: (type: 'success' | 'error' | 'info', title: string, desc?: string) => void;
@@ -79,6 +86,15 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
 
   const [isBarcodeScannerOpen, setIsBarcodeScannerOpen] = useState(false);
   const [scannerMode, setScannerMode] = useState<'form' | 'catalog'>('form');
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [isSearchingImage, setIsSearchingImage] = useState(false);
+  const [imageCandidates, setImageCandidates] = useState<FetchedProductCandidate[]>([]);
+  const [isAutoFetchModalOpen, setIsAutoFetchModalOpen] = useState(false);
+  const [isAutoFetching, setIsAutoFetching] = useState(false);
+  const [allowNameFallback, setAllowNameFallback] = useState(true);
+  const [autoFetchProgress, setAutoFetchProgress] = useState({ done: 0, total: 0, found: 0 });
+  const [unmatchedProducts, setUnmatchedProducts] = useState<Product[]>([]);
+  const stopAutoFetchRef = useRef(false);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -96,7 +112,10 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
     taxType: 'inclusive' as TaxType,
     stockQty: 25,
     minStockLevel: 5,
-    isActive: true
+    isActive: true,
+    imageUrl: '',
+    description: '',
+    isOnlineVisible: true
   });
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
@@ -131,9 +150,13 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
       taxType: 'inclusive',
       stockQty: 25,
       minStockLevel: 5,
-      isActive: true
+      isActive: true,
+      imageUrl: '',
+      description: '',
+      isOnlineVisible: true
     });
     setFormErrors({});
+    setImageCandidates([]);
     setIsModalOpen(true);
   };
 
@@ -154,9 +177,13 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
       taxType: prod.taxType,
       stockQty: prod.stockQty,
       minStockLevel: prod.minStockLevel,
-      isActive: prod.isActive
+      isActive: prod.isActive,
+      imageUrl: prod.imageUrl || '',
+      description: prod.description || '',
+      isOnlineVisible: prod.isOnlineVisible !== false
     });
     setFormErrors({});
+    setImageCandidates([]);
     setIsModalOpen(true);
   };
 
@@ -230,7 +257,10 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
           taxType: 'inclusive',
           stockQty: 25,
           minStockLevel: 5,
-          isActive: true
+          isActive: true,
+          imageUrl: '',
+          description: '',
+          isOnlineVisible: true
         });
         setFormErrors({});
         setIsModalOpen(true);
@@ -477,6 +507,15 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
             title="Generate and print barcode stickers & price labels"
           >
             <Tag className="w-4 h-4 text-[#2563EB]" /> Labels
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsAutoFetchModalOpen(true)}
+            className="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-[#0C831F] border border-emerald-200 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+            title="Auto-fetch product photos & details by barcode/name"
+          >
+            <Camera className="w-4 h-4" /> Auto-Fetch Photos
           </button>
 
           <button
@@ -1165,6 +1204,132 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                 className="w-full px-3 py-2 bg-white border border-[#D8E1EC] rounded-lg text-xs font-mono text-[#172B4D] focus:outline-none focus:border-[#2563EB]"
               />
             </div>
+
+            {/* Online Storefront Image & Visibility */}
+            <div className="sm:col-span-2 p-3 bg-[#F8FAFC] border border-[#D8E1EC] rounded-xl space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-extrabold text-[#172B4D]">Online Storefront Settings</span>
+                <label className="inline-flex items-center gap-2 text-xs font-bold text-[#172B4D] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={formData.isOnlineVisible}
+                    onChange={(e) => setFormData({ ...formData, isOnlineVisible: e.target.checked })}
+                    className="rounded border-slate-300 text-[#15803D] focus:ring-[#15803D]"
+                  />
+                  <span>Show on Online Store</span>
+                </label>
+              </div>
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                {formData.imageUrl ? (
+                  <img
+                    src={formData.imageUrl}
+                    alt={formData.name || 'Product preview'}
+                    className="w-12 h-12 rounded-lg object-cover border border-[#D8E1EC] bg-white shrink-0"
+                  />
+                ) : (
+                  <div className="w-12 h-12 rounded-lg border border-dashed border-[#CBD5E1] bg-white flex items-center justify-center text-[#94A3B8] shrink-0">
+                    <Package className="w-5 h-5" />
+                  </div>
+                )}
+                <input
+                  type="url"
+                  value={formData.imageUrl}
+                  onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
+                  placeholder="Paste product image URL or upload photo..."
+                  className="flex-1 min-w-0 px-3 py-2 bg-white border border-[#D8E1EC] rounded-lg text-xs text-[#172B4D] focus:outline-none focus:border-[#2563EB]"
+                />
+                <label className="px-3 py-2 bg-white hover:bg-[#EFF6FF] text-[#2563EB] border border-[#BFDBFE] rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{isUploadingImage ? 'Uploading...' : 'Upload'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    disabled={isUploadingImage}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      const client = getSupabaseClient();
+                      if (!client) {
+                        onToast('error', 'Supabase Not Connected', 'Connect Supabase to upload product images.');
+                        return;
+                      }
+                      setIsUploadingImage(true);
+                      try {
+                        const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+                        const path = `products/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
+                        const { error: upErr } = await client.storage.from('product-images').upload(path, file, { upsert: true });
+                        if (upErr) throw upErr;
+                        const { data: pub } = client.storage.from('product-images').getPublicUrl(path);
+                        if (pub?.publicUrl) {
+                          setFormData((prev) => ({ ...prev, imageUrl: pub.publicUrl }));
+                          onToast('success', 'Image Uploaded', 'Product image uploaded to Supabase Storage.');
+                        }
+                      } catch (err: any) {
+                        onToast('error', 'Upload Failed', err?.message || 'Run the Phase 1 SQL migration to enable product-images bucket.');
+                      } finally {
+                        setIsUploadingImage(false);
+                      }
+                    }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  disabled={isSearchingImage}
+                  onClick={async () => {
+                    setIsSearchingImage(true);
+                    setImageCandidates([]);
+                    try {
+                      let candidates: FetchedProductCandidate[] = [];
+                      if (formData.barcode.trim()) {
+                        const exact = await fetchProductInfoByBarcode(formData.barcode);
+                        if (exact) candidates.push(exact);
+                      }
+                      if (candidates.length === 0 && formData.name.trim()) {
+                        candidates = await searchProductImagesByName(formData.name);
+                      }
+                      setImageCandidates(candidates);
+                      if (candidates.length === 0) {
+                        onToast('info', 'No Match Found', 'Try uploading a photo or pasting an image URL.');
+                      }
+                    } finally {
+                      setIsSearchingImage(false);
+                    }
+                  }}
+                  className="px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-[#0C831F] border border-emerald-200 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer shrink-0"
+                >
+                  <Search className="w-3.5 h-3.5" />
+                  <span>{isSearchingImage ? 'Searching...' : 'Find Photo'}</span>
+                </button>
+              </div>
+              {imageCandidates.length > 0 && (
+                <div className="space-y-1.5 pt-1">
+                  <div className="text-[10px] font-bold text-[#64748B]">Click a photo to select:</div>
+                  <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                    {imageCandidates.map((c, idx) => (
+                      <button
+                        key={c.imageUrl + idx}
+                        type="button"
+                        onClick={() => {
+                          setFormData((prev) => ({
+                            ...prev,
+                            imageUrl: c.imageUrl,
+                            description: prev.description || c.description || ''
+                          }));
+                          setImageCandidates([]);
+                        }}
+                        className="w-16 shrink-0 p-1 rounded-lg border border-[#D8E1EC] bg-white hover:border-[#0C831F] cursor-pointer text-center"
+                        title={c.name}
+                      >
+                        <img src={c.imageUrl} alt={c.name} className="w-12 h-12 object-contain mx-auto" />
+                        <div className="text-[9px] truncate text-[#475569] mt-0.5">{c.brand || c.name}</div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-[#D8E1EC]">
@@ -1359,6 +1524,167 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                 );
               })}
           </div>
+        </div>
+      </Modal>
+
+      {/* Auto-Fetch Missing Product Photos Modal */}
+      <Modal
+        isOpen={isAutoFetchModalOpen}
+        onClose={() => !isAutoFetching && setIsAutoFetchModalOpen(false)}
+        title="Auto-Fetch Product Photos & Details"
+        subtitle="Continuously matches all missing products via Open Food / Beauty / Products Facts"
+        maxWidth="md"
+      >
+        <div className="space-y-4 text-xs">
+          {(() => {
+            const missingAll = products.filter(
+              (p) =>
+                p.isActive !== false &&
+                !p.imageUrl &&
+                (allowNameFallback ? p.name.trim().length >= 3 : p.barcode && p.barcode.trim().length >= 6)
+            );
+            return (
+              <>
+                <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 space-y-1.5">
+                  <div className="font-extrabold">
+                    {missingAll.length} products ready to fetch photos
+                  </div>
+                  <p className="text-[11px] text-blue-700">
+                    Runs continuously in parallel (4 at a time) and saves each matched photo straight to Supabase. You can stop anytime and resume later.
+                  </p>
+                  <label className="inline-flex items-center gap-2 pt-1 font-bold text-blue-950 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      disabled={isAutoFetching}
+                      checked={allowNameFallback}
+                      onChange={(e) => setAllowNameFallback(e.target.checked)}
+                      className="rounded border-blue-300 text-[#0C831F]"
+                    />
+                    <span>Also search by product name if barcode is missing/unmatched</span>
+                  </label>
+                </div>
+
+                {(isAutoFetching || autoFetchProgress.total > 0) && (
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between font-bold text-[#172B4D]">
+                      <span>Processed {autoFetchProgress.done} / {autoFetchProgress.total}</span>
+                      <span className="text-[#0C831F]">{autoFetchProgress.found} matched</span>
+                    </div>
+                    <div className="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-[#0C831F] transition-all"
+                        style={{
+                          width: `${autoFetchProgress.total > 0 ? (autoFetchProgress.done / autoFetchProgress.total) * 100 : 0}%`
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                  <div>
+                    {unmatchedProducts.length > 0 && !isAutoFetching && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const csv = [
+                            ['SKU', 'Barcode', 'Name', 'Category'].join(','),
+                            ...unmatchedProducts.map((p) =>
+                              [p.sku, p.barcode, `"${(p.name || '').replace(/"/g, '""')}"`, `"${p.category || ''}"`].join(',')
+                            )
+                          ].join('\n');
+                          const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                          const url = URL.createObjectURL(blob);
+                          const a = document.createElement('a');
+                          a.href = url;
+                          a.download = `unmatched_product_photos_${new Date().toISOString().slice(0, 10)}.csv`;
+                          a.click();
+                          URL.revokeObjectURL(url);
+                        }}
+                        className="px-3 py-2 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 font-bold cursor-pointer"
+                      >
+                        Download Unmatched ({unmatchedProducts.length})
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 ml-auto">
+                    {isAutoFetching ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          stopAutoFetchRef.current = true;
+                        }}
+                        className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-extrabold cursor-pointer"
+                      >
+                        Stop
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setIsAutoFetchModalOpen(false)}
+                          className="px-4 py-2 rounded-lg border border-slate-300 font-bold text-slate-700 cursor-pointer"
+                        >
+                          Close
+                        </button>
+                        <button
+                          type="button"
+                          disabled={missingAll.length === 0}
+                          onClick={async () => {
+                            stopAutoFetchRef.current = false;
+                            setIsAutoFetching(true);
+                            setUnmatchedProducts([]);
+                            const targets = [...missingAll];
+                            setAutoFetchProgress({ done: 0, total: targets.length, found: 0 });
+                            let doneCount = 0;
+                            let foundCount = 0;
+                            const missed: Product[] = [];
+                            let cursor = 0;
+
+                            const worker = async () => {
+                              while (cursor < targets.length && !stopAutoFetchRef.current) {
+                                const idx = cursor++;
+                                const prod = targets[idx];
+                                try {
+                                  const info = await autoFetchBestProductMatch(prod.barcode, prod.name, allowNameFallback);
+                                  if (info?.imageUrl) {
+                                    await updateProduct(prod.id, {
+                                      imageUrl: info.imageUrl,
+                                      description: prod.description || info.description
+                                    });
+                                    foundCount++;
+                                  } else {
+                                    missed.push(prod);
+                                  }
+                                } catch {
+                                  missed.push(prod);
+                                }
+                                doneCount++;
+                                setAutoFetchProgress({ done: doneCount, total: targets.length, found: foundCount });
+                              }
+                            };
+
+                            await Promise.all([worker(), worker(), worker(), worker()]);
+                            setUnmatchedProducts(missed);
+                            setIsAutoFetching(false);
+                            onToast(
+                              'success',
+                              stopAutoFetchRef.current ? 'Auto-Fetch Stopped' : 'Auto-Fetch Complete',
+                              `Matched & saved ${foundCount} of ${doneCount} processed products.`
+                            );
+                          }}
+                          className="px-4 py-2 rounded-lg bg-[#0C831F] hover:bg-[#096917] disabled:opacity-40 text-white font-extrabold cursor-pointer"
+                        >
+                          Fetch All Missing ({missingAll.length})
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </>
+            );
+          })()}
         </div>
       </Modal>
     </div>

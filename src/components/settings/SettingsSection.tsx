@@ -53,7 +53,21 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
   const { syncWithSupabase: syncProducts } = useProductStore();
   const { syncInvoicesWithSupabase: syncInvoices } = useSalesStore();
 
-  const [activeTab, setActiveTab] = useState<'general' | 'staff' | 'shop' | 'billing' | 'print' | 'hardware' | 'backup' | 'sound' | 'ai' | 'shortcuts' | null>(null);
+  const [activeTab, setActiveTab] = useState<'general' | 'staff' | 'shop' | 'billing' | 'print' | 'hardware' | 'backup' | 'sound' | 'ai' | 'shortcuts' | 'online_store' | null>(null);
+  const [deliveryForm, setDeliveryForm] = useState({
+    isStoreOnline: true,
+    etaMinutes: 19,
+    minOrderAmount: 99,
+    freeDeliveryThreshold: 299,
+    deliveryFee: 25,
+    handlingFee: 5,
+    serviceablePincodesStr: '',
+    openTime: '08:00',
+    closeTime: '22:30',
+    heroBannerTitle: 'Stock up on daily essentials',
+    heroBannerSubtitle: 'Fresh groceries, snacks, beverages & household items delivered fast from our store'
+  });
+  const [isSavingDelivery, setIsSavingDelivery] = useState(false);
   const [soundOn, setSoundOn] = useState<boolean>(() => isSoundEnabled());
   const [isSetPinModalOpen, setIsSetPinModalOpen] = useState(false);
   const [currentPinInput, setCurrentPinInput] = useState('');
@@ -122,6 +136,33 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
   useEffect(() => {
     setBillingForm(billingSettings);
   }, [billingSettings]);
+
+  useEffect(() => {
+    if (activeTab !== 'online_store') return;
+    const client = getSupabaseClient();
+    if (!client) return;
+    (async () => {
+      try {
+        const { data } = await client.from('store_settings').select('delivery_settings').limit(1).maybeSingle();
+        if (data?.delivery_settings) {
+          const ds = data.delivery_settings;
+          setDeliveryForm({
+            isStoreOnline: ds.isStoreOnline !== false,
+            etaMinutes: Number(ds.etaMinutes ?? 19),
+            minOrderAmount: Number(ds.minOrderAmount ?? 99),
+            freeDeliveryThreshold: Number(ds.freeDeliveryThreshold ?? 299),
+            deliveryFee: Number(ds.deliveryFee ?? 25),
+            handlingFee: Number(ds.handlingFee ?? 5),
+            serviceablePincodesStr: Array.isArray(ds.serviceablePincodes) ? ds.serviceablePincodes.join(', ') : '',
+            openTime: ds.openTime || '08:00',
+            closeTime: ds.closeTime || '22:30',
+            heroBannerTitle: ds.heroBannerTitle || 'Stock up on daily essentials',
+            heroBannerSubtitle: ds.heroBannerSubtitle || 'Fresh groceries, snacks, beverages & household items delivered fast from our store'
+          });
+        }
+      } catch {}
+    })();
+  }, [activeTab]);
 
   const handleToggleBillingSetting = async (key: keyof BillingSettings, value: any) => {
     const updated = { ...billingForm, [key]: value };
@@ -737,6 +778,14 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
       meta: geminiApiKey ? 'Configured' : 'Key Needed'
     },
     {
+      id: 'online_store' as const,
+      title: 'Online Store & Delivery',
+      subtitle: 'Blinkit-style /shop storefront ETA, fees, pincodes & hero banner',
+      icon: <Store className="w-5 h-5 text-[#0C831F]" />,
+      iconBg: 'bg-emerald-50 text-[#0C831F] border-emerald-200',
+      meta: '/shop'
+    },
+    {
       id: 'shortcuts' as const,
       title: 'POS Shortcuts & Hotkeys',
       subtitle: 'Complete cashier keyboard shortcuts (F2 to F11), barcode gun flow & instant billing',
@@ -936,6 +985,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                 {activeTab === 'sound' && <><Volume2 className="w-4 h-4 text-[#4F46E5]" /> Sound & Audio</>}
                 {activeTab === 'ai' && <><Sparkles className="w-4 h-4 text-[#8B5CF6]" /> AI & Gemini Configuration</>}
                 {activeTab === 'shortcuts' && <><Keyboard className="w-4 h-4 text-[#2563EB]" /> POS Shortcuts & Hotkeys</>}
+                {activeTab === 'online_store' && <><Store className="w-4 h-4 text-[#0C831F]" /> Online Store & Delivery</>}
               </span>
             </div>
           </div>
@@ -3239,6 +3289,172 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                   </p>
                 </div>
               </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'online_store' && (
+          <div className="max-w-3xl space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D8E1EC] pb-3">
+              <div>
+                <h3 className="text-sm font-extrabold text-[#172B4D] uppercase tracking-wider flex items-center gap-2">
+                  <Store className="w-4 h-4 text-[#0C831F]" /> Online Storefront & Delivery Settings
+                </h3>
+                <p className="text-xs text-[#64748B] mt-0.5">
+                  Configure your Blinkit-style <span className="font-mono font-bold">/shop</span> storefront delivery promise, fees & banners.
+                </p>
+              </div>
+              <a
+                href="/shop"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-1.5 rounded-lg bg-[#0C831F] text-white text-xs font-extrabold hover:bg-[#096917]"
+              >
+                Open /shop
+              </a>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <label className="sm:col-span-2 flex items-center justify-between p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 cursor-pointer">
+                <div>
+                  <div className="font-extrabold text-emerald-950">Accepting Online Orders</div>
+                  <div className="text-[11px] text-emerald-700">Toggle off to pause deliveries temporarily</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={deliveryForm.isStoreOnline}
+                  onChange={(e) => setDeliveryForm({ ...deliveryForm, isStoreOnline: e.target.checked })}
+                  className="w-4 h-4 accent-[#0C831F]"
+                />
+              </label>
+
+              <div>
+                <label className="block font-bold text-[#172B4D] mb-1">Delivery ETA (Minutes)</label>
+                <input
+                  type="number"
+                  min={5}
+                  value={deliveryForm.etaMinutes}
+                  onChange={(e) => setDeliveryForm({ ...deliveryForm, etaMinutes: Number(e.target.value) || 20 })}
+                  className="w-full px-3 py-2 border border-[#D8E1EC] rounded-lg font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-[#172B4D] mb-1">Free Delivery Above (₹)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={deliveryForm.freeDeliveryThreshold}
+                  onChange={(e) => setDeliveryForm({ ...deliveryForm, freeDeliveryThreshold: Number(e.target.value) || 0 })}
+                  className="w-full px-3 py-2 border border-[#D8E1EC] rounded-lg font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-[#172B4D] mb-1">Delivery Charge (₹)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={deliveryForm.deliveryFee}
+                  onChange={(e) => setDeliveryForm({ ...deliveryForm, deliveryFee: Number(e.target.value) || 0 })}
+                  className="w-full px-3 py-2 border border-[#D8E1EC] rounded-lg font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-[#172B4D] mb-1">Handling Charge (₹)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={deliveryForm.handlingFee}
+                  onChange={(e) => setDeliveryForm({ ...deliveryForm, handlingFee: Number(e.target.value) || 0 })}
+                  className="w-full px-3 py-2 border border-[#D8E1EC] rounded-lg font-mono"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block font-bold text-[#172B4D] mb-1">Serviceable Pincodes (comma-separated, leave blank for all)</label>
+                <input
+                  type="text"
+                  value={deliveryForm.serviceablePincodesStr}
+                  onChange={(e) => setDeliveryForm({ ...deliveryForm, serviceablePincodesStr: e.target.value })}
+                  placeholder="e.g. 440014, 440015, 440022"
+                  className="w-full px-3 py-2 border border-[#D8E1EC] rounded-lg font-mono"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block font-bold text-[#172B4D] mb-1">Hero Banner Title</label>
+                <input
+                  type="text"
+                  value={deliveryForm.heroBannerTitle}
+                  onChange={(e) => setDeliveryForm({ ...deliveryForm, heroBannerTitle: e.target.value })}
+                  className="w-full px-3 py-2 border border-[#D8E1EC] rounded-lg"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block font-bold text-[#172B4D] mb-1">Hero Banner Subtitle</label>
+                <input
+                  type="text"
+                  value={deliveryForm.heroBannerSubtitle}
+                  onChange={(e) => setDeliveryForm({ ...deliveryForm, heroBannerSubtitle: e.target.value })}
+                  className="w-full px-3 py-2 border border-[#D8E1EC] rounded-lg"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-2">
+              <button
+                type="button"
+                disabled={isSavingDelivery}
+                onClick={async () => {
+                  const client = getSupabaseClient();
+                  if (!client) {
+                    onToast('error', 'Supabase Not Connected', 'Connect Supabase to save online store settings.');
+                    return;
+                  }
+                  setIsSavingDelivery(true);
+                  try {
+                    const pincodes = deliveryForm.serviceablePincodesStr
+                      .split(',')
+                      .map((s) => s.trim())
+                      .filter(Boolean);
+                    const payload = {
+                      delivery_settings: {
+                        isStoreOnline: deliveryForm.isStoreOnline,
+                        etaMinutes: deliveryForm.etaMinutes,
+                        minOrderAmount: deliveryForm.minOrderAmount,
+                        freeDeliveryThreshold: deliveryForm.freeDeliveryThreshold,
+                        deliveryFee: deliveryForm.deliveryFee,
+                        handlingFee: deliveryForm.handlingFee,
+                        serviceablePincodes: pincodes,
+                        openTime: deliveryForm.openTime,
+                        closeTime: deliveryForm.closeTime,
+                        heroBannerTitle: deliveryForm.heroBannerTitle,
+                        heroBannerSubtitle: deliveryForm.heroBannerSubtitle
+                      },
+                      updated_at: new Date().toISOString()
+                    };
+                    const { data: existing } = await client.from('store_settings').select('id').limit(1).maybeSingle();
+                    if (existing?.id) {
+                      const { error } = await client.from('store_settings').update(payload).eq('id', existing.id);
+                      if (error) throw error;
+                    } else {
+                      const { error } = await client.from('store_settings').insert(payload);
+                      if (error) throw error;
+                    }
+                    onToast('success', 'Online Store Saved', 'Delivery settings synced directly to Supabase.');
+                  } catch (err: any) {
+                    onToast('error', 'Save Failed', err?.message || 'Run Phase 1 SQL migration first.');
+                  } finally {
+                    setIsSavingDelivery(false);
+                  }
+                }}
+                className="px-5 py-2.5 rounded-xl bg-[#0C831F] hover:bg-[#096917] disabled:opacity-50 text-white text-xs font-extrabold cursor-pointer"
+              >
+                {isSavingDelivery ? 'Saving...' : 'Save Online Store Settings'}
+              </button>
             </div>
           </div>
         )}

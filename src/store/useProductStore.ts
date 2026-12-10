@@ -206,6 +206,8 @@ export const useProductStore = create<ProductState>((set, get) => ({
     const client = getSupabaseClient();
     const PRODUCT_SELECT_COLUMNS =
       'id,sku,barcode,name,category,pack_info,unit,mrp,purchase_rate,sale_rate,hsn_code,gst_rate,tax_type,stock_qty,min_stock_level,is_active,created_at,updated_at';
+    const PRODUCT_SELECT_EXTENDED =
+      `${PRODUCT_SELECT_COLUMNS},image_url,gallery_urls,description,sub_category,is_online_visible,max_online_qty`;
 
     const mapRemoteProduct = (item: any): Product => ({
       id: item.id || item.sku,
@@ -213,6 +215,7 @@ export const useProductStore = create<ProductState>((set, get) => ({
       barcode: item.barcode || '',
       name: item.name || item.product_name || '',
       category: item.category || 'General Supplies',
+      subCategory: item.sub_category || undefined,
       packInfo: item.pack_info || item.pack || '1*1',
       unit: (item.unit as UnitType) || 'Pcs',
       mrp: Number(item.mrp ?? item.sale_rate ?? 0),
@@ -224,6 +227,11 @@ export const useProductStore = create<ProductState>((set, get) => ({
       stockQty: Number(item.stock_qty ?? item.stock_quantity ?? 0),
       minStockLevel: Number(item.min_stock_level ?? item.low_stock_threshold ?? 5),
       isActive: item.is_active !== undefined ? Boolean(item.is_active) : true,
+      imageUrl: item.image_url || undefined,
+      galleryUrls: Array.isArray(item.gallery_urls) ? item.gallery_urls : undefined,
+      description: item.description || undefined,
+      isOnlineVisible: item.is_online_visible !== undefined ? Boolean(item.is_online_visible) : true,
+      maxOnlineQty: item.max_online_qty !== undefined && item.max_online_qty !== null ? Number(item.max_online_qty) : undefined,
       createdAt: item.created_at || new Date().toISOString(),
       updatedAt: item.updated_at || new Date().toISOString(),
       synced: true
@@ -248,11 +256,22 @@ export const useProductStore = create<ProductState>((set, get) => ({
         const lastSyncCursor = typeof lastSyncRec?.value === 'string' ? lastSyncRec.value : null;
 
         if (!forceFull && localProducts.length > 0 && lastSyncCursor) {
-          const { data: deltaRows, error: deltaErr } = await client
+          const deltaRes1 = await client
             .from('products')
-            .select(PRODUCT_SELECT_COLUMNS)
+            .select(PRODUCT_SELECT_EXTENDED as any)
             .gt('updated_at', lastSyncCursor)
             .order('updated_at', { ascending: true });
+          let deltaRows: any[] | null = deltaRes1.data as any[] | null;
+          let deltaErr: any = deltaRes1.error;
+          if (deltaErr && (deltaErr.code === '42703' || deltaErr.code === 'PGRST204' || deltaErr.message?.includes('column'))) {
+            const deltaRes2 = await client
+              .from('products')
+              .select(PRODUCT_SELECT_COLUMNS)
+              .gt('updated_at', lastSyncCursor)
+              .order('updated_at', { ascending: true });
+            deltaRows = deltaRes2.data as any[] | null;
+            deltaErr = deltaRes2.error;
+          }
 
           if (!deltaErr && deltaRows) {
             if (deltaRows.length > 0) {
@@ -299,12 +318,26 @@ export const useProductStore = create<ProductState>((set, get) => ({
         let hasMore = true;
         let fetchError: any = null;
 
+        let useExtendedSelect = true;
         while (hasMore) {
-          const { data, error } = await client
+          const pageRes1 = await client
             .from('products')
-            .select(PRODUCT_SELECT_COLUMNS)
+            .select((useExtendedSelect ? PRODUCT_SELECT_EXTENDED : PRODUCT_SELECT_COLUMNS) as any)
             .order('name')
             .range(from, from + pageSize - 1);
+          let data: any[] | null = pageRes1.data as any[] | null;
+          let error: any = pageRes1.error;
+
+          if (error && useExtendedSelect && (error.code === '42703' || error.code === 'PGRST204' || error.message?.includes('column'))) {
+            useExtendedSelect = false;
+            const pageRes2 = await client
+              .from('products')
+              .select(PRODUCT_SELECT_COLUMNS)
+              .order('name')
+              .range(from, from + pageSize - 1);
+            data = pageRes2.data as any[] | null;
+            error = pageRes2.error;
+          }
 
           if (error) {
             fetchError = error;
@@ -424,11 +457,21 @@ export const useProductStore = create<ProductState>((set, get) => ({
           min_stock_level: Number(newProduct.minStockLevel) || 5,
           low_stock_threshold: Number(newProduct.minStockLevel) || 5,
           is_active: newProduct.isActive !== false,
+          image_url: newProduct.imageUrl || null,
+          gallery_urls: newProduct.galleryUrls || [],
+          description: newProduct.description || null,
+          sub_category: newProduct.subCategory || null,
+          is_online_visible: newProduct.isOnlineVisible !== false,
+          max_online_qty: newProduct.maxOnlineQty ?? null,
           created_at: now,
           updated_at: now
         };
 
-        const { error } = await client.from('products').upsert(payload, { onConflict: 'id' });
+        let { error } = await client.from('products').upsert(payload, { onConflict: 'id' });
+        if (error && (error.code === 'PGRST204' || error.message?.includes('column'))) {
+          const { image_url: _iu, gallery_urls: _gu, description: _d, sub_category: _sc, is_online_visible: _ov, max_online_qty: _mo, ...coreInsert } = payload;
+          ({ error } = await client.from('products').upsert(coreInsert, { onConflict: 'id' }));
+        }
         if (!error) {
           await db.products.update(newProduct.id, { synced: true }).catch(() => {});
           newProduct.synced = true;
@@ -556,6 +599,12 @@ export const useProductStore = create<ProductState>((set, get) => ({
         if (updates.saleRate !== undefined) fullPayload.selling_rate = Number(updates.saleRate);
         if (updates.stockQty !== undefined) fullPayload.stock_quantity = Number(updates.stockQty);
         if (updates.minStockLevel !== undefined) fullPayload.low_stock_threshold = Number(updates.minStockLevel);
+        if (updates.imageUrl !== undefined) fullPayload.image_url = updates.imageUrl || null;
+        if (updates.galleryUrls !== undefined) fullPayload.gallery_urls = updates.galleryUrls || [];
+        if (updates.description !== undefined) fullPayload.description = updates.description || null;
+        if (updates.subCategory !== undefined) fullPayload.sub_category = updates.subCategory || null;
+        if (updates.isOnlineVisible !== undefined) fullPayload.is_online_visible = updates.isOnlineVisible;
+        if (updates.maxOnlineQty !== undefined) fullPayload.max_online_qty = updates.maxOnlineQty ?? null;
 
         let res = await client.from('products').update(fullPayload).eq('id', id).select('id');
         if (res.error && (res.error.code === 'PGRST204' || res.error.message?.includes('column'))) {
