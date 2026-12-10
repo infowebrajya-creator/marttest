@@ -27,7 +27,7 @@ export function sanitizeText(value: unknown, maxLength = 200): string {
  * Computes a lowercase SHA-256 hex digest using Web Crypto.
  */
 export async function hashPassword(value: string): Promise<string> {
-  const data = new TextEncoder().encode(value);
+  const data = new TextEncoder().encode(`webrajya_pos_v1:${value}`);
   const hashBuffer = await crypto.subtle.digest('SHA-256', data);
   const hashArray = Array.from(new Uint8Array(hashBuffer));
   return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
