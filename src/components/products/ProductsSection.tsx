@@ -1579,9 +1579,19 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                 </div>
 
                 <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                  <label className="block text-[11px] font-bold text-slate-700">
-                    Serper.dev Google Image API Key <span className="font-normal text-slate-500">(optional — 2,500 free searches for stationery/FMCG)</span>
-                  </label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block text-[11px] font-bold text-slate-700">
+                      Serper.dev Google Image API Key <span className="font-normal text-slate-500">(optional — 2,500 free searches)</span>
+                    </label>
+                    <a
+                      href="https://serper.dev"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[11px] font-bold text-[#0C831F] hover:underline shrink-0"
+                    >
+                      Get free key →
+                    </a>
+                  </div>
                   <input
                     type="password"
                     disabled={isAutoFetching}
