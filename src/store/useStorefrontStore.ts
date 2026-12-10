@@ -173,12 +173,19 @@ export const useStorefrontStore = create<StorefrontState>((set, get) => {
 
     if (client) {
       try {
-        // Load store settings
-        const { data: settingsRow } = await client
-          .from('store_settings')
-          .select('*')
-          .limit(1)
-          .maybeSingle();
+        // Load public storefront config via safe RPC (never selects billing_settings / API keys)
+        let settingsRow: any = null;
+        const rpcCfg = await client.rpc('get_public_storefront_config');
+        if (!rpcCfg.error && rpcCfg.data) {
+          settingsRow = rpcCfg.data;
+        } else {
+          const fallbackCfg = await client
+            .from('store_settings')
+            .select('store_name,address,phone,upi_id,delivery_settings')
+            .limit(1)
+            .maybeSingle();
+          settingsRow = fallbackCfg.data;
+        }
 
         if (settingsRow) {
           set({
@@ -398,19 +405,26 @@ export const useStorefrontStore = create<StorefrontState>((set, get) => {
     if (!client) return;
 
     try {
-      const [{ data: addrRows }, { data: orderRows }] = await Promise.all([
+      const [{ data: addrRows }, ordersRes] = await Promise.all([
         client
           .from('customer_addresses')
           .select('*')
           .eq('phone', cleanPhone)
           .order('created_at', { ascending: false }),
-        client
+        client.rpc('get_customer_online_orders', { p_phone: cleanPhone }),
+      ]);
+
+      let orderRows: any[] | null = Array.isArray(ordersRes.data) ? ordersRes.data : null;
+      if (ordersRes.error) {
+        // Fallback if migration 20261210_security_hardening_phase3.sql is not yet applied
+        const fallback = await client
           .from('online_orders')
           .select('*, online_order_items(*)')
           .eq('phone', cleanPhone)
           .order('created_at', { ascending: false })
-          .limit(30)
-      ]);
+          .limit(30);
+        orderRows = fallback.data;
+      }
 
       if (addrRows) {
         const mappedAddrs: CustomerAddress[] = addrRows.map((a: any) => ({
@@ -605,6 +619,35 @@ export const useStorefrontStore = create<StorefrontState>((set, get) => {
         throw new Error('Store server unavailable. Please check your internet connection.');
       }
 
+      // Try server-verified order creation RPC first (computes & validates prices/stock on server)
+      const rpcRes = await client.rpc('create_verified_online_order', {
+        p_phone: state.customerPhone,
+        p_customer_name: state.customerName || 'Customer',
+        p_address: {
+          label: state.selectedAddress.label,
+          fullAddress: state.selectedAddress.fullAddress,
+          pincode: state.selectedAddress.pincode || undefined
+        },
+        p_payment_mode: paymentMode,
+        p_payment_ref: paymentRef?.trim() || null,
+        p_tip_amount: state.tipAmount,
+        p_notes: notes?.trim() || null,
+        p_items: state.cart.map((c) => ({ productId: c.product.id, qty: c.qty }))
+      });
+
+      if (!rpcRes.error && rpcRes.data) {
+        const verifiedOrder = rpcRes.data as OnlineOrder;
+        get().clearCart();
+        set((s) => ({ orders: [verifiedOrder, ...s.orders], isCartOpen: false }));
+        return verifiedOrder;
+      }
+
+      // If RPC rejected due to stock/store paused/validation, surface the server error directly
+      if (rpcRes.error && !rpcRes.error.message?.includes('create_verified_online_order')) {
+        throw new Error(rpcRes.error.message || 'Order validation failed.');
+      }
+
+      // Fallback only if Phase 2 security SQL migration has not been run yet
       const { error: ordErr } = await client.from('online_orders').insert({
         id: newOrder.id,
         order_number: newOrder.orderNumber,

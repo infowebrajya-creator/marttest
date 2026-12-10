@@ -6,6 +6,7 @@ import {
 import { Modal } from '../common/Modal';
 import { Product, ShopProfile } from '../../types';
 import { formatCurrency } from '../../utils/formatters';
+import { escapeHtml } from '../../utils/sanitize';
 
 interface ReorderItem {
   product: Product;
@@ -190,8 +191,8 @@ export const ReorderAssistantModal: React.FC<ReorderAssistantModalProps> = ({
       <body>
         <div class="hdr">
           <div class="title">PURCHASE ORDER (PO)</div>
-          <div><strong>${shopProfile.shopName}</strong> | ${shopProfile.address} | Phone: ${shopProfile.phone || 'N/A'}</div>
-          <div>Date: ${new Date().toLocaleDateString('en-IN')} | Vendor: ${vendorName || 'Distributor'}</div>
+          <div><strong>${escapeHtml(shopProfile.shopName)}</strong> | ${escapeHtml(shopProfile.address)} | Phone: ${escapeHtml(shopProfile.phone || 'N/A')}</div>
+          <div>Date: ${new Date().toLocaleDateString('en-IN')} | Vendor: ${escapeHtml(vendorName || 'Distributor')}</div>
         </div>
 
         <table>

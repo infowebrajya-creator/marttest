@@ -8,6 +8,7 @@ import { Modal } from '../common/Modal';
 import { Invoice, ShopProfile, PettyExpense, DenominationCount } from '../../types';
 import { db } from '../../lib/db';
 import { formatCurrency } from '../../utils/formatters';
+import { escapeHtml } from '../../utils/sanitize';
 
 interface DailyCashRegisterModalProps {
   isOpen: boolean;
@@ -237,7 +238,7 @@ export const DailyCashRegisterModal: React.FC<DailyCashRegisterModalProps> = ({
         </style>
       </head>
       <body>
-        <div class="c b" style="font-size: 14px;">${shopProfile.shopName}</div>
+        <div class="c b" style="font-size: 14px;">${escapeHtml(shopProfile.shopName)}</div>
         <div class="c">DAILY CASH REGISTER CLOSURE</div>
         <div class="c">${new Date().toLocaleString('en-IN')}</div>
         <div class="d"></div>

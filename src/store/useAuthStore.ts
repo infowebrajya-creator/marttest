@@ -220,52 +220,82 @@ export const useAuthStore = create<AuthState>()(
           };
         }
 
-        // 1. Check custom Staff / Role users in Supabase staff_users table
+        // 1. Check custom Staff / Role users via server-side verify_staff_login RPC (never exposes password_hash)
         const client = getSupabaseClient();
         if (client) {
           try {
-            const { data: staffRow } = await client
-              .from('staff_users')
-              .select('id, name, email, password_hash, role, role_label, permissions, is_active')
-              .or(`name.ilike.${email},email.ilike.${email}`)
-              .limit(1)
-              .maybeSingle();
+            const computedStaffHash = await hashPassword(password);
+            let verifiedStaffRow: any = null;
+            let knownStaffMismatch = false;
+            const rpcRes = await client.rpc('verify_staff_login', {
+              p_identifier: email,
+              p_password_hash: computedStaffHash
+            });
 
-            if (staffRow) {
-              if (staffRow.is_active === false) {
+            if (!rpcRes.error && rpcRes.data) {
+              const payload = rpcRes.data as any;
+              if (payload.ok && payload.user) {
+                verifiedStaffRow = payload.user;
+              } else if (payload.reason === 'deactivated') {
                 return {
                   success: false,
                   message: 'This staff account is deactivated. Contact your Administrator.'
                 };
+              } else if (payload.reason === 'invalid_credentials') {
+                knownStaffMismatch = true;
               }
-              const computedStaffHash = await hashPassword(password);
-              if (constantTimeEqual(computedStaffHash.toLowerCase(), String(staffRow.password_hash || '').toLowerCase())) {
-                setRateLimitState({ count: 0, lockedUntil: 0 });
-                const staffRole = (['admin', 'manager', 'salesperson', 'cashier'].includes(staffRow.role)
-                  ? staffRow.role
-                  : 'salesperson') as UserRole;
-                const staffUser: User = {
-                  id: staffRow.id,
-                  email: staffRow.email || staffRow.name,
-                  name: sanitizeText(staffRow.name || 'Staff User', 80),
-                  role: staffRole,
-                  roleLabel: staffRow.role_label || undefined,
-                  permissions: {
-                    ...ROLE_PERMISSION_PRESETS[staffRole],
-                    ...(staffRow.permissions || {})
-                  }
-                };
-                if (existingDeviceLock && !isSameUserAsLock(existingDeviceLock, email, staffUser.id)) {
+            } else {
+              // Fallback only if Phase 3 verify_staff_login RPC hasn't been deployed yet
+              const { data: staffRow } = await client
+                .from('staff_users')
+                .select('id, name, email, password_hash, role, role_label, permissions, is_active')
+                .or(`name.ilike.${email},email.ilike.${email}`)
+                .limit(1)
+                .maybeSingle();
+
+              if (staffRow) {
+                if (staffRow.is_active === false) {
                   return {
                     success: false,
-                    message: `${existingDeviceLock.name} is already logged in on this device. Please log out first before another user can log in.`
+                    message: 'This staff account is deactivated. Contact your Administrator.'
                   };
                 }
-                setDeviceActiveUser(staffUser, shouldPersist);
-                set({ isAuthenticated: true, user: staffUser });
-                return { success: true };
+                if (constantTimeEqual(computedStaffHash.toLowerCase(), String(staffRow.password_hash || '').toLowerCase())) {
+                  verifiedStaffRow = staffRow;
+                } else {
+                  knownStaffMismatch = true;
+                }
               }
-              // Password mismatch for known staff user
+            }
+
+            if (verifiedStaffRow) {
+              setRateLimitState({ count: 0, lockedUntil: 0 });
+              const staffRole = (['admin', 'manager', 'salesperson', 'cashier'].includes(verifiedStaffRow.role)
+                ? verifiedStaffRow.role
+                : 'salesperson') as UserRole;
+              const staffUser: User = {
+                id: verifiedStaffRow.id,
+                email: verifiedStaffRow.email || verifiedStaffRow.name,
+                name: sanitizeText(verifiedStaffRow.name || 'Staff User', 80),
+                role: staffRole,
+                roleLabel: verifiedStaffRow.role_label || undefined,
+                permissions: {
+                  ...ROLE_PERMISSION_PRESETS[staffRole],
+                  ...(verifiedStaffRow.permissions || {})
+                }
+              };
+              if (existingDeviceLock && !isSameUserAsLock(existingDeviceLock, email, staffUser.id)) {
+                return {
+                  success: false,
+                  message: `${existingDeviceLock.name} is already logged in on this device. Please log out first before another user can log in.`
+                };
+              }
+              setDeviceActiveUser(staffUser, shouldPersist);
+              set({ isAuthenticated: true, user: staffUser });
+              return { success: true };
+            }
+
+            if (knownStaffMismatch) {
               const nextCount = rl.count + 1;
               setRateLimitState({
                 count: nextCount >= MAX_LOGIN_ATTEMPTS ? 0 : nextCount,
@@ -277,7 +307,7 @@ export const useAuthStore = create<AuthState>()(
               };
             }
           } catch {
-            // Fall through if staff_users table is not yet created
+            // Fall through if staff_users / RPC is not yet created
           }
 
           // 2. Try Supabase Auth

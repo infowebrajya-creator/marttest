@@ -8,6 +8,7 @@ import { useProductStore } from '../../store/useProductStore';
 import { useSalesStore } from '../../store/useSalesStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
 import type { OnlineOrder, OnlineOrderStatus, InvoiceItem } from '../../types';
+import { escapeHtml } from '../../utils/sanitize';
 
 interface OnlineOrdersSectionProps {
   onToast: (type: 'success' | 'error' | 'info', title: string, desc?: string) => void;
@@ -367,20 +368,20 @@ export const OnlineOrdersSection: React.FC<OnlineOrdersSectionProps> = ({
     const itemsHtml = order.items
       .map(
         (it) =>
-          `<tr><td style="padding:4px 0;">${it.qty}× ${it.productName}</td><td style="text-align:right;font-family:monospace;">₹${it.totalAmount.toFixed(0)}</td></tr>`
+          `<tr><td style="padding:4px 0;">${it.qty}× ${escapeHtml(it.productName)}</td><td style="text-align:right;font-family:monospace;">₹${it.totalAmount.toFixed(0)}</td></tr>`
       )
       .join('');
     win.document.write(`
-      <html><head><title>Packing Slip ${order.orderNumber}</title></head>
+      <html><head><title>Packing Slip ${escapeHtml(order.orderNumber)}</title></head>
       <body style="font-family:system-ui,sans-serif;width:300px;margin:0 auto;padding:12px;font-size:12px;">
-        <h3 style="margin:0 0 4px 0;text-align:center;">${shopProfile.shopName || 'Saukhya Mart'}</h3>
+        <h3 style="margin:0 0 4px 0;text-align:center;">${escapeHtml(shopProfile.shopName || 'Saukhya Mart')}</h3>
         <div style="text-align:center;font-size:11px;color:#555;margin-bottom:8px;">ONLINE ORDER PACKING SLIP</div>
         <hr/>
-        <div><strong>Order:</strong> ${order.orderNumber}</div>
-        <div><strong>Customer:</strong> ${order.customerName} (${order.phone})</div>
-        <div><strong>Address:</strong> ${order.addressSnapshot.label} - ${order.addressSnapshot.fullAddress} ${order.addressSnapshot.pincode || ''}</div>
-        <div><strong>Payment:</strong> ${order.paymentMode.toUpperCase()} (${order.paymentStatus.toUpperCase()})</div>
-        ${order.assignedRider ? `<div><strong>Rider:</strong> ${order.assignedRider}</div>` : ''}
+        <div><strong>Order:</strong> ${escapeHtml(order.orderNumber)}</div>
+        <div><strong>Customer:</strong> ${escapeHtml(order.customerName)} (${escapeHtml(order.phone)})</div>
+        <div><strong>Address:</strong> ${escapeHtml(order.addressSnapshot.label)} - ${escapeHtml(order.addressSnapshot.fullAddress)} ${escapeHtml(order.addressSnapshot.pincode || '')}</div>
+        <div><strong>Payment:</strong> ${escapeHtml(order.paymentMode.toUpperCase())} (${escapeHtml(order.paymentStatus.toUpperCase())})</div>
+        ${order.assignedRider ? `<div><strong>Rider:</strong> ${escapeHtml(order.assignedRider)}</div>` : ''}
         <hr/>
         <table style="width:100%;border-collapse:collapse;">${itemsHtml}</table>
         <hr/>

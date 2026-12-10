@@ -1,41 +1,40 @@
+const HTML_ESCAPE_MAP: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;'
+};
+
 /**
- * Escape HTML special characters to prevent XSS in generated print/receipt HTML.
+ * Escapes untrusted text before interpolating into printable HTML templates.
  */
-export function escapeHtml(input: unknown): string {
-  const str = String(input ?? '');
-  return str
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+export function escapeHtml(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  return String(value).replace(/[&<>"']/g, (ch) => HTML_ESCAPE_MAP[ch] || ch);
 }
 
 /**
- * Strip control characters and dangerous HTML tags from user form inputs.
+ * Strips control characters and caps length for untrusted user text.
  */
-export function sanitizeText(input: unknown, maxLength = 500): string {
-  return String(input ?? '')
-    .replace(/[\u0000-\u001F\u007F]/g, '')
-    .replace(/<[^>]*>/g, '')
-    .trim()
-    .slice(0, maxLength);
+export function sanitizeText(value: unknown, maxLength = 200): string {
+  if (value === null || value === undefined) return '';
+  const cleaned = String(value).replace(/[\u0000-\u001F\u007F]/g, '').trim();
+  return cleaned.length > maxLength ? cleaned.slice(0, maxLength) : cleaned;
 }
 
 /**
- * Hash a password with a per-user salt using Web Crypto SHA-256.
- * Used for secure credential verification without storing plaintext passwords.
+ * Computes a lowercase SHA-256 hex digest using Web Crypto.
  */
-export async function hashPassword(password: string, salt = 'webrajya_pos_v1'): Promise<string> {
-  const data = new TextEncoder().encode(`${salt}:${password}`);
+export async function hashPassword(value: string): Promise<string> {
+  const data = new TextEncoder().encode(value);
   const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-  return Array.from(new Uint8Array(hashBuffer))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 /**
- * Constant-time string comparison to prevent timing side-channel leaks.
+ * Constant-time string comparison to avoid timing leaks on secret/hash checks.
  */
 export function constantTimeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
