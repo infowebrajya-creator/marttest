@@ -612,8 +612,8 @@ export function App() {
     { id: 'sales', label: 'Sales', icon: <Receipt className="w-4 h-4 text-current" />, shortcut: '' },
     { id: 'orders', label: 'Orders', icon: <ShoppingBag className="w-4 h-4 text-current" />, shortcut: '' },
     { id: 'onlineStore', label: 'Online Store', icon: <Store className="w-4 h-4 text-current" />, shortcut: '' },
-    { id: 'pickerPortal', label: 'Picker', icon: <Package className="w-4 h-4 text-current" />, shortcut: '' },
-    { id: 'deliveryPortal', label: 'Delivery', icon: <Truck className="w-4 h-4 text-current" />, shortcut: '' },
+    { id: 'pickerPortal', label: 'Packer Station', icon: <Package className="w-4 h-4 text-current" />, shortcut: '' },
+    { id: 'deliveryPortal', label: 'Delivery Partner', icon: <Truck className="w-4 h-4 text-current" />, shortcut: '' },
     { id: 'promotions', label: 'Offers', icon: <Tag className="w-4 h-4 text-current" />, shortcut: '' },
     { id: 'settings', label: 'Settings', icon: <Settings className="w-4 h-4 text-current" />, shortcut: '', adminOnly: true },
   ];
@@ -706,7 +706,7 @@ export function App() {
         {/* CENTER: Categorized Desktop Navigation */}
         <nav ref={navMenuRef} className="hidden md:flex items-center gap-1.5 py-1 min-w-0">
           {desktopNavItems
-            .filter((item) => item.id === 'billing' || item.id === 'pickerPortal' || item.id === 'deliveryPortal')
+            .filter((item) => item.id === 'billing')
             .map((item) => {
               const isActive = activeSection === item.id;
               const tooltip = item.shortcut ? `${item.label} (${item.shortcut})` : item.label;
@@ -759,7 +759,7 @@ export function App() {
               key: 'online' as const,
               label: 'Online Store',
               icon: <Store className="w-4 h-4" />,
-              ids: ['orders', 'onlineStore'] as MainSection[],
+              ids: ['orders', 'onlineStore', 'pickerPortal', 'deliveryPortal'] as MainSection[],
               badgeCount: pendingOrdersCount,
               badgeColor: 'bg-[#E5484D]',
               pulse: true,

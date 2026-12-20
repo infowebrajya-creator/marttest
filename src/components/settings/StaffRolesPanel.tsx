@@ -15,6 +15,10 @@ const PAGE_PERMISSION_LABELS: { key: keyof RolePermissions; label: string }[] = 
   { key: 'inventory', label: 'Stock & Inventory' },
   { key: 'customers', label: 'Khata / Customers' },
   { key: 'sales', label: 'Sales History' },
+  { key: 'orders', label: 'Online COD Orders' },
+  { key: 'onlineStore', label: 'Online Store CMS' },
+  { key: 'pickerPortal', label: 'Packer Station (Page)' },
+  { key: 'deliveryPortal', label: 'Delivery Partner (Page)' },
   { key: 'promotions', label: 'Promotions & Offers' },
   { key: 'settings', label: 'Settings' },
   { key: 'staffAdmin', label: 'Admin Staff Panel' }
@@ -206,7 +210,7 @@ export const StaffRolesPanel: React.FC<StaffRolesPanelProps> = ({ onToast }) => 
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-extrabold text-[#172B4D] uppercase">{u.name}</span>
                     <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase border ${ROLE_BADGE_STYLES[u.role]}`}>
-                      {u.roleLabel || u.role}
+                      {u.roleLabel || (u.role === 'picker' ? 'Packer' : u.role === 'delivery_partner' ? 'Delivery Partner' : u.role)}
                     </span>
                     {u.isActive ? (
                       <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
