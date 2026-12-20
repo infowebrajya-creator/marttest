@@ -32,17 +32,47 @@ import { db } from './lib/db';
 
 import { LoginPage } from './components/auth/LoginPage';
 
-// Code-split heavy views to guarantee instant 0ms first-contentful-paint
-const ProductsSection = lazy(() => import('./components/products/ProductsSection').then(m => ({ default: m.ProductsSection })));
-const InventorySection = lazy(() => import('./components/inventory/InventorySection').then(m => ({ default: m.InventorySection })));
-const CustomersSection = lazy(() => import('./components/customers/CustomersSection').then(m => ({ default: m.CustomersSection })));
-const SalesSection = lazy(() => import('./components/sales/SalesSection').then(m => ({ default: m.SalesSection })));
-const OrdersSection = lazy(() => import('./components/orders/OrdersSection').then(m => ({ default: m.OrdersSection })));
-const OnlineStoreSection = lazy(() => import('./components/onlineStore/OnlineStoreSection').then(m => ({ default: m.OnlineStoreSection })));
-const PickerPortalSection = lazy(() => import('./components/orders/PickerPortalSection').then(m => ({ default: m.PickerPortalSection })));
-const DeliveryPartnerPortalSection = lazy(() => import('./components/orders/DeliveryPartnerPortalSection').then(m => ({ default: m.DeliveryPartnerPortalSection })));
-const PromotionsSection = lazy(() => import('./components/promotions/PromotionsSection').then(m => ({ default: m.PromotionsSection })));
-const SettingsSection = lazy(() => import('./components/settings/SettingsSection').then(m => ({ default: m.SettingsSection })));
+// Code-split heavy views with automatic stale-chunk reload recovery after deployments
+function lazyWithRetry<T extends React.ComponentType<any>>(
+  importer: () => Promise<{ default: T }>
+) {
+  return lazy(async () => {
+    const reloadKey = 'webrajya_chunk_reload_ts';
+    try {
+      const mod = await importer();
+      try {
+        sessionStorage.removeItem(reloadKey);
+      } catch {}
+      return mod;
+    } catch (err: any) {
+      const msg = String(err?.message || err || '');
+      const isChunkError =
+        msg.includes('Failed to fetch dynamically imported module') ||
+        msg.includes('Importing a module script failed') ||
+        msg.includes('Loading chunk');
+      if (isChunkError && typeof window !== 'undefined') {
+        const lastReload = Number(sessionStorage.getItem(reloadKey) || '0');
+        if (Date.now() - lastReload > 10000) {
+          sessionStorage.setItem(reloadKey, String(Date.now()));
+          window.location.reload();
+          return new Promise<{ default: T }>(() => {});
+        }
+      }
+      throw err;
+    }
+  });
+}
+
+const ProductsSection = lazyWithRetry(() => import('./components/products/ProductsSection').then(m => ({ default: m.ProductsSection })));
+const InventorySection = lazyWithRetry(() => import('./components/inventory/InventorySection').then(m => ({ default: m.InventorySection })));
+const CustomersSection = lazyWithRetry(() => import('./components/customers/CustomersSection').then(m => ({ default: m.CustomersSection })));
+const SalesSection = lazyWithRetry(() => import('./components/sales/SalesSection').then(m => ({ default: m.SalesSection })));
+const OrdersSection = lazyWithRetry(() => import('./components/orders/OrdersSection').then(m => ({ default: m.OrdersSection })));
+const OnlineStoreSection = lazyWithRetry(() => import('./components/onlineStore/OnlineStoreSection').then(m => ({ default: m.OnlineStoreSection })));
+const PickerPortalSection = lazyWithRetry(() => import('./components/orders/PickerPortalSection').then(m => ({ default: m.PickerPortalSection })));
+const DeliveryPartnerPortalSection = lazyWithRetry(() => import('./components/orders/DeliveryPartnerPortalSection').then(m => ({ default: m.DeliveryPartnerPortalSection })));
+const PromotionsSection = lazyWithRetry(() => import('./components/promotions/PromotionsSection').then(m => ({ default: m.PromotionsSection })));
+const SettingsSection = lazyWithRetry(() => import('./components/settings/SettingsSection').then(m => ({ default: m.SettingsSection })));
 
 class WorkspaceErrorBoundary extends Component<
   { children: React.ReactNode; onReset: () => void },
@@ -60,20 +90,40 @@ class WorkspaceErrorBoundary extends Component<
   }
   render() {
     if (this.state.hasError) {
+      const isChunkError =
+        this.state.errorMsg.includes('Failed to fetch dynamically imported module') ||
+        this.state.errorMsg.includes('Loading chunk');
       return (
         <div className="max-w-md mx-auto mt-12 p-6 bg-white border border-rose-200 rounded-2xl text-center shadow-sm space-y-3">
-          <h3 className="text-base font-black text-rose-900">Something went wrong in this tab</h3>
-          <p className="text-xs text-slate-600">{this.state.errorMsg}</p>
-          <button
-            type="button"
-            onClick={() => {
-              this.setState({ hasError: false, errorMsg: '' });
-              this.props.onReset();
-            }}
-            className="px-4 py-2 rounded-lg text-xs font-extrabold text-white bg-[#2563EB] hover:bg-[#1D4ED8] cursor-pointer"
-          >
-            Back to Billing
-          </button>
+          <h3 className="text-base font-semibold text-rose-900">
+            {isChunkError ? 'App updated — reload required' : 'Something went wrong in this tab'}
+          </h3>
+          <p className="text-xs text-slate-600">
+            {isChunkError
+              ? 'A newer version of WebRajya was deployed. Reload to load the latest files.'
+              : this.state.errorMsg}
+          </p>
+          <div className="flex items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="px-4 py-2 rounded-lg text-xs font-medium text-white bg-[#1D4ED8] hover:bg-[#1E40AF] cursor-pointer"
+            >
+              Reload App
+            </button>
+            {!isChunkError && (
+              <button
+                type="button"
+                onClick={() => {
+                  this.setState({ hasError: false, errorMsg: '' });
+                  this.props.onReset();
+                }}
+                className="px-4 py-2 rounded-lg text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 cursor-pointer"
+              >
+                Back to Billing
+              </button>
+            )}
+          </div>
         </div>
       );
     }
