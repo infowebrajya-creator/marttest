@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { WINDOWS_EXE_URL } from '../../utils/constants';
 import { useBillingStore } from '../../store/useBillingStore';
+import { useOnlineOrderStore } from '../../store/useOnlineOrderStore';
 import { useProductStore } from '../../store/useProductStore';
 import { useSalesStore } from '../../store/useSalesStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
@@ -55,8 +56,11 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
     updateItemSchemeDiscount, updateItemAddlDiscount, updateItemAddlDiscountFlat, setItemAddlDiscountMode, removeItem, clearBill,
     restoreActiveCartFromIndexedDB,
     promoCode, appliedPromotions, promoBanners, promoNudges, setPromoCode, applyEvaluatedPromotions,
-    isReturnMode, carts, activeCartId, switchCart, addNewCart, closeCart
+    isReturnMode, carts, activeCartId, switchCart, addNewCart, closeCart,
+    markOnlineOrderItemScanned, closeOnlineOrderCart
   } = useBillingStore();
+  const activeCartSlot = useMemo(() => carts.find((c) => c.id === activeCartId), [carts, activeCartId]);
+  const [isMarkingOutForDelivery, setIsMarkingOutForDelivery] = useState(false);
 
   const { products, isLoading: isCatalogLoading, loadProducts, updateProduct, adjustStock } = useProductStore();
   const { getBatchesForProduct } = useBatchStore();
@@ -411,6 +415,38 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
       const qtyToAdd = fastQty > 0 ? fastQty : 1;
       const freeQtyToAdd = fastFreeQty > 0 ? fastFreeQty : 0;
       const remarkToAdd = fastRemark.trim();
+
+      if (activeCartSlot?.linkedOnlineOrderId) {
+        const scanRes = markOnlineOrderItemScanned(prod.id);
+        if (scanRes.matched) {
+          playBeep();
+          onToast(
+            'success',
+            `Verified & Added: ${scanRes.productName}`,
+            `${scanRes.packedQty} / ${scanRes.requiredQty} packed for ${activeCartSlot.linkedOnlineOrderNumber}`
+          );
+        } else if (scanRes.reason === 'already_full') {
+          playError();
+          onToast(
+            'error',
+            'Required Quantity Already Scanned',
+            `${scanRes.productName} (${scanRes.packedQty}/${scanRes.requiredQty}) is already fully packed.`
+          );
+        } else {
+          playError();
+          onToast(
+            'error',
+            'Item Not in Online Order',
+            `"${prod.name}" is not in ${activeCartSlot.linkedOnlineOrderNumber}.`
+          );
+        }
+        resetFastInputs();
+        setShowSuggestions(false);
+        setTimeout(() => {
+          barcodeInputRef.current?.focus();
+        }, 50);
+        return;
+      }
 
       const res = addItemByProduct(prod, qtyToAdd, 0, 0, freeQtyToAdd, remarkToAdd, serialToAdd, selectedBatch);
       if (!res.added) {
@@ -1517,6 +1553,95 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
       </div>
       )}
 
+      {activeCartSlot?.linkedOnlineOrderId && (() => {
+        const expectedList = activeCartSlot.expectedOnlineOrderItems || [];
+        const totalRequired = expectedList.reduce((s, it) => s + it.qty, 0);
+        const totalPacked = expectedList.reduce(
+          (s, it) => s + Math.min(it.qty, activeCartSlot.packedQtyByProductId?.[it.productId] || 0),
+          0
+        );
+        const allVerified = totalRequired > 0 && totalPacked >= totalRequired;
+
+        return (
+          <div className="bg-[#EBFFEF] border-2 border-[#0C831F] rounded-[12px] p-3 shrink-0 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="px-2.5 py-1 rounded-lg bg-[#0C831F] text-white text-xs font-black">
+                  {activeCartSlot.linkedOnlineOrderNumber}
+                </span>
+                <span className="text-xs font-bold text-[#10213F]">
+                  Scan &amp; Pack ({totalPacked}/{totalRequired} verified) • {customerName} ({customerMobile})
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={isMarkingOutForDelivery}
+                onClick={async () => {
+                  if (
+                    !allVerified &&
+                    !window.confirm(
+                      `Only ${totalPacked} of ${totalRequired} items have been scanned. Mark Out for Delivery anyway?`
+                    )
+                  ) {
+                    return;
+                  }
+                  const orderId = activeCartSlot.linkedOnlineOrderId!;
+                  const orderNum = activeCartSlot.linkedOnlineOrderNumber || '';
+                  setIsMarkingOutForDelivery(true);
+                  const res = await useOnlineOrderStore.getState().transitionOrderStatus({
+                    orderId,
+                    nextStatus: 'out_for_delivery',
+                    staffId: currentUser?.id,
+                    staffName: currentUser?.name || currentUser?.email || 'POS Staff',
+                  });
+                  setIsMarkingOutForDelivery(false);
+                  if (!res.success) {
+                    onToast('error', 'Update Failed', res.error || 'Could not mark out for delivery');
+                    return;
+                  }
+                  closeOnlineOrderCart(orderId);
+                  playCashChime();
+                  onToast('success', `${orderNum} Out for Delivery`, 'Order cart closed automatically.');
+                }}
+                className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-white text-xs font-black cursor-pointer shadow-xs disabled:opacity-50 ${
+                  allVerified ? 'bg-[#0C831F] hover:bg-[#096b19]' : 'bg-purple-600 hover:bg-purple-700'
+                }`}
+              >
+                <Truck className="w-4 h-4" />
+                {isMarkingOutForDelivery ? 'Updating...' : 'Out for Delivery'}
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {expectedList.map((exp) => {
+                const packed = activeCartSlot.packedQtyByProductId?.[exp.productId] || 0;
+                const isDone = packed >= exp.qty;
+                return (
+                  <button
+                    key={exp.id}
+                    type="button"
+                    onClick={() => {
+                      const r = markOnlineOrderItemScanned(exp.productId);
+                      if (r.matched) playBeep();
+                      else playError();
+                    }}
+                    title="Scan barcode or click to verify +1"
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border cursor-pointer ${
+                      isDone
+                        ? 'bg-[#0C831F] text-white border-[#0C831F]'
+                        : 'bg-white text-slate-700 border-slate-300 hover:border-[#0C831F]'
+                    }`}
+                  >
+                    <CheckCircle2 className="w-3 h-3" />
+                    <span>{exp.productName}</span>
+                    <span className="opacity-85">({packed}/{exp.qty})</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Customer Info & Bill Type Row */}
       <div className={`grid grid-cols-12 gap-2 rounded-[10px] p-2.5 shrink-0 items-center transition-colors ${
         isReturnMode ? 'bg-red-50 border-2 border-red-300' : 'bg-white border border-[#DFE6F1]'
@@ -2200,16 +2325,40 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
                 ) : (
                   items.map((item, index) => {
                     const isExceededStock = item.qty > item.availableStock;
+                    const isOnlineOrder = Boolean(activeCartSlot?.linkedOnlineOrderId);
+                    const packedCount = isOnlineOrder
+                      ? activeCartSlot?.packedQtyByProductId?.[item.productId] || 0
+                      : 0;
+                    const isVerifiedDone = isOnlineOrder && packedCount >= item.qty;
                     return (
                       <tr 
                         key={item.id} 
                         className={`hover:bg-[#F0F6FF] transition-colors ${
-                          isExceededStock ? 'bg-[#FEF2F2]' : index % 2 === 0 ? 'bg-white' : 'bg-[#FAFCEF]/30'
+                          isVerifiedDone
+                            ? 'bg-emerald-50/80'
+                            : isExceededStock
+                            ? 'bg-[#FEF2F2]'
+                            : index % 2 === 0
+                            ? 'bg-white'
+                            : 'bg-[#FAFCEF]/30'
                         }`}
                       >
                         {/* Product Name & Qty Remaining */}
                         <td className="py-3 px-3">
-                          <div className="font-extrabold text-sm text-[#0F172A] leading-snug">{item.productName}</div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-extrabold text-sm text-[#0F172A] leading-snug">{item.productName}</span>
+                            {isOnlineOrder && (
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                                  isVerifiedDone
+                                    ? 'bg-[#0C831F] text-white'
+                                    : 'bg-amber-100 text-amber-800 border border-amber-200'
+                                }`}
+                              >
+                                {isVerifiedDone ? `✓ Done (${packedCount}/${item.qty})` : `Scan: ${packedCount}/${item.qty}`}
+                              </span>
+                            )}
+                          </div>
                           {(() => {
                             const liveProd = products.find(p => p.id === item.productId);
                             const rawBaseStock = liveProd ? liveProd.stockQty : item.availableStock;

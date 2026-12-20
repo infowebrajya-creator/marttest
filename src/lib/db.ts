@@ -165,8 +165,8 @@ export const DEFAULT_BILLING_SETTINGS: BillingSettings = {
 };
 
 export const DEFAULT_SUPABASE_CONFIG: SupabaseConfig = {
-  url: 'https://ymzmnfqovoxwydfadmrq.supabase.co',
-  anonKey: 'sb_publishable_Yj3I8W33-LN219GWpHsD1Q_pehlhdiv',
+  url: 'https://afmonljoftcsclxdcdpy.supabase.co',
+  anonKey: 'sb_publishable_MnalKjv2r0bfDHCQDHDoog_cMNktES4',
   autoSync: true,
   lastSyncAt: null
 };

@@ -93,7 +93,8 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
     taxType: 'inclusive' as TaxType,
     stockQty: 25,
     minStockLevel: 5,
-    isActive: true
+    isActive: true,
+    imageUrl: ''
   });
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
@@ -158,7 +159,8 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
       taxType: 'inclusive',
       stockQty: 25,
       minStockLevel: 5,
-      isActive: true
+      isActive: true,
+      imageUrl: ''
     });
     setFormErrors({});
     setIsModalOpen(true);
@@ -181,7 +183,8 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
       taxType: prod.taxType,
       stockQty: prod.stockQty,
       minStockLevel: prod.minStockLevel,
-      isActive: prod.isActive
+      isActive: prod.isActive,
+      imageUrl: prod.imageUrl || ''
     });
     setFormErrors({});
     setIsModalOpen(true);
@@ -257,7 +260,8 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
           taxType: 'inclusive',
           stockQty: 25,
           minStockLevel: 5,
-          isActive: true
+          isActive: true,
+          imageUrl: ''
         });
         setFormErrors({});
         setIsModalOpen(true);
@@ -1237,6 +1241,28 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
                 onChange={(e) => setFormData({ ...formData, minStockLevel: parseInt(e.target.value) || 0 })}
                 className="w-full px-3 py-2 bg-white border border-[#D8E1EC] rounded-lg text-xs font-mono text-[#172B4D] focus:outline-none focus:border-[#2563EB]"
               />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-bold text-[#172B4D] mb-1">
+                Product Image URL <span className="text-[#64748B] text-[11px] font-normal">(Optional — for Online Storefront)</span>
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="url"
+                  value={formData.imageUrl}
+                  onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
+                  placeholder="https://example.com/product.jpg"
+                  className="flex-1 px-3 py-2 bg-white border border-[#D8E1EC] rounded-lg text-xs text-[#172B4D] focus:outline-none focus:border-[#2563EB]"
+                />
+                {formData.imageUrl.trim() && (
+                  <img
+                    src={formData.imageUrl.trim()}
+                    alt="Preview"
+                    className="w-9 h-9 rounded-lg object-contain border border-[#D8E1EC] bg-white shrink-0"
+                  />
+                )}
+              </div>
             </div>
           </div>
 

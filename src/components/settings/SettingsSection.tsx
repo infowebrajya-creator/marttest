@@ -13,6 +13,8 @@ import { getSupabaseClient } from '../../lib/supabase';
 import { hashPassword, constantTimeEqual } from '../../utils/sanitize';
 import { BarcodeGeneratorModal } from '../products/BarcodeGeneratorModal';
 import { useSettingsStore } from '../../store/useSettingsStore';
+import { useAuthStore } from '../../store/useAuthStore';
+import { exportMasterFullDataExcel, importMasterFullDataExcel } from '../../lib/exportProcessor';
 import { useProductStore } from '../../store/useProductStore';
 import { useSalesStore } from '../../store/useSalesStore';
 import { useCustomerStore } from '../../store/useCustomerStore';
@@ -76,6 +78,56 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
     timestamp: string;
   } | null>(null);
   const scanStartTimeRef = React.useRef<number | null>(null);
+  const { user: authUser } = useAuthStore();
+  const isStrictAdmin = authUser?.role === 'admin';
+  const [masterVaultUnlocked, setMasterVaultUnlocked] = useState(false);
+  const [backupHeaderClicks, setBackupHeaderClicks] = useState(0);
+  const [isMasterBusy, setIsMasterBusy] = useState(false);
+  const [pendingMasterAction, setPendingMasterAction] = useState<
+    { type: 'export' } | { type: 'import'; file: File } | null
+  >(null);
+
+  useEffect(() => {
+    if (activeTab !== 'backup' || !isStrictAdmin) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.altKey && e.shiftKey && e.key.toLowerCase() === 'e') {
+        e.preventDefault();
+        setMasterVaultUnlocked((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeTab, isStrictAdmin]);
+
+  const executeMasterAction = async (action: { type: 'export' } | { type: 'import'; file: File }) => {
+    setIsMasterBusy(true);
+    try {
+      const actor = { id: authUser?.id, name: authUser?.name || authUser?.email, role: authUser?.role };
+      if (action.type === 'export') {
+        const res = await exportMasterFullDataExcel(actor);
+        onToast('success', 'Master Excel Exported', `${res.fileName} (${res.totalRows} total rows across 13 sheets)`);
+      } else {
+        const res = await importMasterFullDataExcel(action.file, actor);
+        await useProductStore.getState().loadProducts(true);
+        await useCustomerStore.getState().loadCustomers();
+        onToast('success', 'Master Excel Imported', res.message);
+      }
+    } catch (err: any) {
+      onToast('error', 'Master Data Operation Failed', err?.message || 'Unexpected error');
+    } finally {
+      setIsMasterBusy(false);
+    }
+  };
+
+  const triggerMasterAction = (action: { type: 'export' } | { type: 'import'; file: File }) => {
+    if (!isStrictAdmin) return;
+    if (billingForm.adminPinHash) {
+      setPendingMasterAction(action);
+    } else {
+      void executeMasterAction(action);
+    }
+  };
+
   const [lastBackupTime, setLastBackupTime] = useState<string | null>(() => 
     typeof window !== 'undefined' ? localStorage.getItem('webrajya_last_backup_date') : null
   );
@@ -2772,9 +2824,74 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
 
         {activeTab === 'backup' && (
           <div className="max-w-2xl space-y-6">
-            <h3 className="text-sm font-extrabold text-[#172B4D] uppercase tracking-wider border-b border-[#D8E1EC] pb-2">
+            <h3
+              onClick={() => {
+                if (!isStrictAdmin) return;
+                const next = backupHeaderClicks + 1;
+                if (next >= 5) {
+                  setMasterVaultUnlocked(true);
+                  setBackupHeaderClicks(0);
+                  onToast('info', 'Admin Vault Unlocked', 'Master Excel Export & Import is now visible.');
+                } else {
+                  setBackupHeaderClicks(next);
+                }
+              }}
+              className="text-sm font-extrabold text-[#172B4D] uppercase tracking-wider border-b border-[#D8E1EC] pb-2 select-none"
+            >
               Database Backup & JSON Data Management
             </h3>
+
+            {isStrictAdmin && masterVaultUnlocked && (
+              <div className="p-4 bg-[#0F172A] text-white border border-[#E5AD45]/50 rounded-xl space-y-3 shadow-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Lock className="w-4 h-4 text-[#E5AD45]" />
+                    <span className="text-xs font-black uppercase tracking-wider text-[#E5AD45]">
+                      Admin-Only Master Data Vault (13-Sheet Excel)
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setMasterVaultUnlocked(false)}
+                    className="text-[10px] font-bold text-white/70 hover:text-white cursor-pointer"
+                  >
+                    Hide Vault
+                  </button>
+                </div>
+                <p className="text-[11px] text-slate-300">
+                  Exports all 13 business sheets (Products, Batches, Serials, Customer Khata &amp; Wallet, Suppliers,
+                  Sales Invoices &amp; Line Items, Purchases, Stock Movements, Expenses, Cash Sessions, Attendance, and
+                  Audit Logs). Protected by Admin Role + PIN.
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isMasterBusy}
+                    onClick={() => triggerMasterAction({ type: 'export' })}
+                    className="px-4 py-2 bg-[#E5AD45] hover:bg-[#d69c35] text-[#0F172A] rounded-lg text-xs font-black flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                  >
+                    <Download className="w-4 h-4" />
+                    {isMasterBusy ? 'Processing...' : 'Export 13-Sheet Master Excel (.xlsx)'}
+                  </button>
+
+                  <label className="inline-flex items-center gap-1.5 px-4 py-2 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-lg text-xs font-bold cursor-pointer">
+                    <Upload className="w-4 h-4 text-emerald-300" />
+                    Import Master Excel (.xlsx)
+                    <input
+                      type="file"
+                      accept=".xlsx,.xls"
+                      disabled={isMasterBusy}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (file) triggerMasterAction({ type: 'import', file });
+                      }}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+              </div>
+            )}
 
             {/* Last Backup Status Indicator */}
             <div className="flex items-center justify-between p-3.5 bg-white border border-[#D8E1EC] rounded-xl shadow-xs">
@@ -3403,6 +3520,20 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
         onSuccess={() => {
           setPendingPinDisable(false);
           handleToggleBillingSetting('pinLockEnabled', false);
+        }}
+      />
+
+      {/* Verify Admin PIN before Master Excel Export / Import */}
+      <PinUnlockModal
+        isOpen={Boolean(pendingMasterAction)}
+        title="Admin PIN Required"
+        subtitle="Verify your Admin PIN to access Master Data Export / Import"
+        expectedPinHash={billingForm.adminPinHash || ''}
+        onClose={() => setPendingMasterAction(null)}
+        onSuccess={() => {
+          const action = pendingMasterAction;
+          setPendingMasterAction(null);
+          if (action) void executeMasterAction(action);
         }}
       />
 

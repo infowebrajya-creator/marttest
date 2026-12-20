@@ -14,8 +14,8 @@ export function enableCloudSync() {
   supabaseClient = null;
 }
 
-export const DEFAULT_SUPABASE_URL = 'https://ymzmnfqovoxwydfadmrq.supabase.co';
-export const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_Yj3I8W33-LN219GWpHsD1Q_pehlhdiv';
+export const DEFAULT_SUPABASE_URL = 'https://afmonljoftcsclxdcdpy.supabase.co';
+export const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_MnalKjv2r0bfDHCQDHDoog_cMNktES4';
 
 export function getSupabaseClient(url?: string, anonKey?: string): SupabaseClient | null {
   if (isCloudSyncDisabledForTest || (typeof process !== 'undefined' && process.env?.NODE_ENV === 'test')) {

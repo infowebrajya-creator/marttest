@@ -361,6 +361,13 @@ export const useProductStore = create<ProductState>((set, get) => ({
       stockQty: Number(item.stock_qty ?? item.stock_quantity ?? 0),
       minStockLevel: Number(item.min_stock_level ?? item.low_stock_threshold ?? 5),
       isActive: item.is_active !== undefined ? Boolean(item.is_active) : true,
+      showOnline: item.show_online === true,
+      imageUrl: item.image_url || undefined,
+      description: item.description || undefined,
+      onlinePrice: item.online_price !== null && item.online_price !== undefined ? Number(item.online_price) : undefined,
+      onlineBadge: item.online_badge || undefined,
+      isFeaturedOnline: Boolean(item.is_featured_online),
+      onlineSortOrder: Number(item.online_sort_order || 0),
       createdAt: item.created_at || new Date().toISOString(),
       updatedAt: item.updated_at || new Date().toISOString(),
       synced: true
@@ -740,6 +747,13 @@ export const useProductStore = create<ProductState>((set, get) => ({
         if (updates.saleRate !== undefined) fullPayload.selling_rate = Number(updates.saleRate);
         if (updates.stockQty !== undefined) fullPayload.stock_quantity = Number(updates.stockQty);
         if (updates.minStockLevel !== undefined) fullPayload.low_stock_threshold = Number(updates.minStockLevel);
+        if (updates.showOnline !== undefined) fullPayload.show_online = Boolean(updates.showOnline);
+        if (updates.imageUrl !== undefined) fullPayload.image_url = updates.imageUrl || null;
+        if (updates.description !== undefined) fullPayload.description = updates.description || null;
+        if (updates.onlinePrice !== undefined) fullPayload.online_price = updates.onlinePrice ?? null;
+        if (updates.onlineBadge !== undefined) fullPayload.online_badge = updates.onlineBadge || null;
+        if (updates.isFeaturedOnline !== undefined) fullPayload.is_featured_online = Boolean(updates.isFeaturedOnline);
+        if (updates.onlineSortOrder !== undefined) fullPayload.online_sort_order = Number(updates.onlineSortOrder || 0);
 
         let res = await client.from('products').update(fullPayload).eq('id', id).select('id');
         if (res.error && (res.error.code === 'PGRST204' || res.error.message?.includes('column'))) {

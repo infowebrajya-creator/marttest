@@ -41,7 +41,8 @@ export function mapRemoteCustomerToLocal(row: any): Customer {
     id: String(row.id),
     name: row.name || 'Unnamed Client',
     mobile: row.mobile || '',
-    email: '',
+    email: row.email || '',
+    authUserId: row.auth_user_id || undefined,
     address: row.address || '',
     city: '',
     state: '',
@@ -127,7 +128,7 @@ export const useCustomerStore = create<CustomerState>((set, get) => ({
       // 3. Fetch from Supabase PostgreSQL (Delta Sync when cached + cursor exist, else full lean load)
       const client = getSupabaseClient();
       const CUSTOMER_SELECT_COLUMNS =
-        'id,name,mobile,address,gstin,credit_balance,wallet_balance,created_at,updated_at';
+        'id,name,mobile,email,auth_user_id,address,gstin,credit_balance,wallet_balance,created_at,updated_at';
 
       if (client) {
         const lastSyncRec = await db.keyValueSettings.get('deltaSync_customers').catch(() => null);

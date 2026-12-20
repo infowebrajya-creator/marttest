@@ -32,7 +32,9 @@ const ROLE_BADGE_STYLES: Record<UserRole, string> = {
   admin: 'bg-purple-50 text-purple-700 border-purple-200',
   manager: 'bg-blue-50 text-blue-700 border-blue-200',
   salesperson: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  cashier: 'bg-amber-50 text-amber-700 border-amber-200'
+  cashier: 'bg-amber-50 text-amber-700 border-amber-200',
+  picker: 'bg-teal-50 text-teal-700 border-teal-200',
+  delivery_partner: 'bg-indigo-50 text-indigo-700 border-indigo-200'
 };
 
 export const StaffRolesPanel: React.FC<StaffRolesPanelProps> = ({ onToast }) => {
@@ -304,6 +306,8 @@ export const StaffRolesPanel: React.FC<StaffRolesPanelProps> = ({ onToast }) => 
                 <option value="manager">Manager</option>
                 <option value="salesperson">Salesperson</option>
                 <option value="cashier">Cashier</option>
+                <option value="picker">Blinkit Picker (Packer)</option>
+                <option value="delivery_partner">Blinkit Delivery Partner</option>
               </select>
             </div>
             <div>

@@ -107,7 +107,11 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
     loadInvoices();
   }, [loadCustomers, loadInvoices]);
 
-  const realCustomers = customers.filter(c => c.name.toLowerCase() !== 'cash customer');
+  const realCustomers = customers.filter(
+    (c) =>
+      c.name.toLowerCase() !== 'cash customer' &&
+      !(c.authUserId && (c.creditBalance || 0) === 0 && (c.walletBalance || 0) === 0)
+  );
   const totalOutstanding = realCustomers.reduce((sum, c) => sum + (c.creditBalance || 0), 0);
   const customersWithDue = realCustomers.filter(c => (c.creditBalance || 0) > 0);
 

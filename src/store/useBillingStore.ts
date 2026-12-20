@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { InvoiceItem, Product, ProductBatch, PaymentMode, InvoiceType, DraftInvoice, Invoice, UnitType, AppliedPromotionSnapshot } from '../types';
+import type { InvoiceItem, Product, ProductBatch, PaymentMode, InvoiceType, DraftInvoice, Invoice, UnitType, AppliedPromotionSnapshot, OnlineOrder, OnlineOrderItem } from '../types';
 import type { CartPromoEvaluationResult } from '../lib/promotionEngine';
 import { calculateItemTaxes } from '../lib/taxCalculator';
 import { db } from '../lib/db';
@@ -8,6 +8,10 @@ export interface BillingCartSlot {
   id: string;
   label: string;
   isReturn?: boolean;
+  linkedOnlineOrderId?: string;
+  linkedOnlineOrderNumber?: string;
+  expectedOnlineOrderItems?: OnlineOrderItem[];
+  packedQtyByProductId?: Record<string, number>;
   customerName: string;
   customerMobile: string;
   customerGstin: string;
@@ -57,6 +61,15 @@ interface BillingState {
   switchCart: (cartId: string) => void;
   addNewCart: () => void;
   closeCart: (cartId: string) => void;
+  openOnlineOrderCart: (order: OnlineOrder) => void;
+  markOnlineOrderItemScanned: (productId: string) => {
+    matched: boolean;
+    reason?: 'not_in_order' | 'already_full';
+    productName?: string;
+    packedQty?: number;
+    requiredQty?: number;
+  };
+  closeOnlineOrderCart: (orderId: string) => void;
   setCustomerInfo: (name: string, mobile: string, gstin?: string, address?: string) => void;
   setInvoiceType: (type: InvoiceType) => void;
   setPaymentMode: (mode: PaymentMode) => void;
@@ -251,6 +264,204 @@ export const useBillingStore = create<BillingState>((set, get) => ({
       isInterstate: false,
       notes: '',
       idempotencyKey: newSlot.idempotencyKey
+    });
+    get().persistActiveCartToIndexedDB(true);
+  },
+
+  openOnlineOrderCart: (order: OnlineOrder) => {
+    const state = get();
+    const existing = state.carts.find((c) => c.linkedOnlineOrderId === order.id);
+    if (existing) {
+      get().switchCart(existing.id);
+      return;
+    }
+
+    const newId = `cart_ord_${order.id}`;
+    const addr = order.deliveryAddress;
+    const addressText = `${addr.addressLine1}${addr.landmark ? ', ' + addr.landmark : ''}, ${addr.city} - ${addr.pincode}`;
+    const preloadedItems: InvoiceItem[] = order.items.map((item, idx) => {
+      const taxes = calculateItemTaxes(
+        item.qty,
+        item.unitRate,
+        0,
+        0,
+        item.gstRate,
+        item.taxType,
+        false
+      );
+      return {
+        id: `item_ord_${order.id}_${idx}`,
+        productId: item.productId,
+        productName: item.productName,
+        sku: item.sku,
+        barcode: item.sku,
+        hsnCode: '',
+        pack: '1*1',
+        unit: item.unit,
+        qty: item.qty,
+        freeQty: 0,
+        mrp: item.mrp,
+        unitRate: item.unitRate,
+        schemeDiscountPct: 0,
+        schemeDiscountAmount: 0,
+        addlDiscountPct: 0,
+        addlDiscountAmount: 0,
+        discountPct: 0,
+        discountAmount: 0,
+        gstRate: item.gstRate,
+        taxType: item.taxType,
+        taxableAmount: taxes.taxableAmount,
+        cgstAmount: taxes.cgstAmount,
+        sgstAmount: taxes.sgstAmount,
+        igstAmount: taxes.igstAmount,
+        totalAmount: item.lineTotal || taxes.totalAmount,
+        availableStock: item.qty,
+      };
+    });
+
+    const newSlot: BillingCartSlot = {
+      ...createEmptyCartSlot(newId, order.orderNumber, state.defaultInvoiceType || 'simple'),
+      linkedOnlineOrderId: order.id,
+      linkedOnlineOrderNumber: order.orderNumber,
+      expectedOnlineOrderItems: order.items,
+      packedQtyByProductId: {},
+      customerName: order.customerName,
+      customerMobile: order.customerMobile,
+      customerAddress: addressText,
+      items: preloadedItems,
+      paymentMode: 'cash',
+      freightAmount: order.deliveryFee || 0,
+      notes: `Online COD Order ${order.orderNumber}`,
+    };
+
+    const updatedCarts = state.carts.map((c) =>
+      c.id === state.activeCartId
+        ? {
+            ...c,
+            customerName: state.customerName,
+            customerMobile: state.customerMobile,
+            customerGstin: state.customerGstin,
+            customerAddress: state.customerAddress,
+            invoiceType: state.invoiceType,
+            items: state.items,
+            paymentMode: state.paymentMode,
+            paidAmount: state.paidAmount,
+            billDiscountAmount: state.billDiscountAmount,
+            billDiscountPct: state.billDiscountPct,
+            freightAmount: state.freightAmount,
+            isInterstate: state.isInterstate,
+            notes: state.notes,
+            idempotencyKey: state.idempotencyKey,
+          }
+        : c
+    );
+
+    set({
+      carts: [...updatedCarts, newSlot],
+      activeCartId: newId,
+      isReturnMode: false,
+      customerName: newSlot.customerName,
+      customerMobile: newSlot.customerMobile,
+      customerGstin: '',
+      customerAddress: newSlot.customerAddress,
+      invoiceType: newSlot.invoiceType,
+      items: newSlot.items,
+      paymentMode: 'cash',
+      paidAmount: 0,
+      billDiscountAmount: 0,
+      billDiscountPct: 0,
+      freightAmount: newSlot.freightAmount,
+      isInterstate: false,
+      notes: newSlot.notes,
+      idempotencyKey: newSlot.idempotencyKey,
+    });
+    get().persistActiveCartToIndexedDB(true);
+  },
+
+  markOnlineOrderItemScanned: (productId: string) => {
+    const state = get();
+    const activeCart = state.carts.find((c) => c.id === state.activeCartId);
+    if (!activeCart?.linkedOnlineOrderId) return { matched: false, reason: 'not_in_order' };
+
+    const expectedItem = (activeCart.expectedOnlineOrderItems || []).find(
+      (i) => i.productId === productId
+    );
+    if (!expectedItem) {
+      return { matched: false, reason: 'not_in_order' };
+    }
+
+    const currentPacked = activeCart.packedQtyByProductId?.[productId] || 0;
+    if (currentPacked >= expectedItem.qty) {
+      return {
+        matched: false,
+        reason: 'already_full',
+        productName: expectedItem.productName,
+        packedQty: currentPacked,
+        requiredQty: expectedItem.qty,
+      };
+    }
+
+    const nextPacked = currentPacked + 1;
+    const updatedCarts = state.carts.map((c) =>
+      c.id === state.activeCartId
+        ? {
+            ...c,
+            packedQtyByProductId: {
+              ...(c.packedQtyByProductId || {}),
+              [productId]: nextPacked,
+            },
+          }
+        : c
+    );
+    set({ carts: updatedCarts });
+    get().persistActiveCartToIndexedDB(true);
+    return {
+      matched: true,
+      productName: expectedItem.productName,
+      packedQty: nextPacked,
+      requiredQty: expectedItem.qty,
+    };
+  },
+
+  closeOnlineOrderCart: (orderId: string) => {
+    const state = get();
+    const target = state.carts.find((c) => c.linkedOnlineOrderId === orderId);
+    if (!target) return;
+
+    const remaining = state.carts.filter((c) => c.id !== target.id);
+    const normalCarts = remaining.filter((c) => !c.linkedOnlineOrderId && !c.isReturn);
+    const emptyNormal = normalCarts.find((c) => c.items.length === 0);
+
+    let finalCarts = remaining;
+    let nextActive: BillingCartSlot;
+
+    if (emptyNormal) {
+      nextActive = emptyNormal;
+    } else {
+      const nextNum = normalCarts.length + 1;
+      const newId = `cart_${Date.now()}_${nextNum}`;
+      nextActive = createEmptyCartSlot(newId, `Billing Cart ${nextNum}`, state.defaultInvoiceType || 'simple');
+      finalCarts = [...remaining, nextActive];
+    }
+
+    set({
+      carts: finalCarts,
+      activeCartId: nextActive.id,
+      isReturnMode: Boolean(nextActive.isReturn),
+      customerName: nextActive.customerName,
+      customerMobile: nextActive.customerMobile,
+      customerGstin: nextActive.customerGstin,
+      customerAddress: nextActive.customerAddress,
+      invoiceType: nextActive.invoiceType,
+      items: nextActive.items,
+      paymentMode: nextActive.paymentMode,
+      paidAmount: nextActive.paidAmount,
+      billDiscountAmount: nextActive.billDiscountAmount,
+      billDiscountPct: nextActive.billDiscountPct,
+      freightAmount: nextActive.freightAmount,
+      isInterstate: nextActive.isInterstate,
+      notes: nextActive.notes,
+      idempotencyKey: nextActive.idempotencyKey,
     });
     get().persistActiveCartToIndexedDB(true);
   },

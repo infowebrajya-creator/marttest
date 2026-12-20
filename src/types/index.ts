@@ -32,6 +32,13 @@ export interface Product {
   hasSerialTracking?: boolean;
   alternateBarcodes?: string[];
   serialNumbers?: string[];
+  imageUrl?: string;
+  description?: string;
+  showOnline?: boolean;
+  onlinePrice?: number;
+  onlineBadge?: string;
+  isFeaturedOnline?: boolean;
+  onlineSortOrder?: number;
 }
 
 export type ProductSerialStatus = 'in_stock' | 'sold' | 'damaged' | 'returned';
@@ -156,6 +163,7 @@ export interface Customer {
   name: string;
   mobile: string;
   email?: string;
+  authUserId?: string;
   address?: string;
   city?: string;
   state?: string;
@@ -265,7 +273,7 @@ export interface BillingSettings {
   enableMultipleBillingCarts?: boolean;
 }
 
-export type UserRole = 'admin' | 'manager' | 'salesperson' | 'cashier';
+export type UserRole = 'admin' | 'manager' | 'salesperson' | 'cashier' | 'picker' | 'delivery_partner';
 
 export interface RolePermissions {
   billing: boolean;
@@ -273,6 +281,10 @@ export interface RolePermissions {
   inventory: boolean;
   customers: boolean;
   sales: boolean;
+  orders?: boolean;
+  onlineStore?: boolean;
+  pickerPortal?: boolean;
+  deliveryPortal?: boolean;
   promotions?: boolean;
   settings: boolean;
   staffAdmin: boolean;
@@ -497,5 +509,142 @@ export interface DailyRegisterData {
   expenses: PettyExpense[];
   notes?: string;
   closedAt?: string;
+}
+
+export type OnlineOrderStatus =
+  | 'pending'
+  | 'accepted'
+  | 'packing'
+  | 'ready_for_pickup'
+  | 'out_for_delivery'
+  | 'delivered'
+  | 'declined'
+  | 'cancelled';
+
+export interface DeliveryAddressSnapshot {
+  label?: string;
+  recipientName: string;
+  mobile: string;
+  addressLine1: string;
+  addressLine2?: string;
+  landmark?: string;
+  city: string;
+  state?: string;
+  pincode: string;
+  lat?: number | null;
+  lng?: number | null;
+}
+
+export interface CustomerAddress extends DeliveryAddressSnapshot {
+  id: string;
+  customerId: string;
+  authUserId?: string;
+  isDefault: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface OnlineOrderItem {
+  id: string;
+  orderId: string;
+  productId: string;
+  productName: string;
+  sku: string;
+  unit: UnitType;
+  mrp: number;
+  unitRate: number;
+  gstRate: GstRate;
+  taxType: TaxType;
+  qty: number;
+  lineTotal: number;
+}
+
+export interface OnlineOrder {
+  id: string;
+  orderNumber: string;
+  customerId?: string;
+  authUserId?: string;
+  customerName: string;
+  customerMobile: string;
+  deliveryAddress: DeliveryAddressSnapshot;
+  paymentMode: 'cod';
+  status: OnlineOrderStatus;
+  subtotal: number;
+  discountTotal: number;
+  deliveryFee: number;
+  taxTotal: number;
+  netPayable: number;
+  customerNotes?: string;
+  declineReason?: string;
+  handledBy?: string;
+  handledByName?: string;
+  pickerId?: string;
+  pickerName?: string;
+  pickedAt?: string;
+  deliveryPartnerId?: string;
+  deliveryPartnerName?: string;
+  invoiceId?: string;
+  acceptedAt?: string;
+  dispatchedAt?: string;
+  deliveredAt?: string;
+  declinedAt?: string;
+  cancelledAt?: string;
+  createdAt: string;
+  updatedAt?: string;
+  items: OnlineOrderItem[];
+}
+
+export interface StorefrontHeroBanner {
+  title: string;
+  subtitle: string;
+  ctaText: string;
+  bgColor: string;
+  imageUrl?: string;
+  targetCategory?: string;
+}
+
+export interface StorefrontPromoCard {
+  id: string;
+  title: string;
+  subtitle: string;
+  ctaText: string;
+  bgColor: string;
+  imageUrl?: string;
+  targetCategory?: string;
+}
+
+export interface StorefrontCategoryItem {
+  id: string;
+  name: string;
+  imageUrl?: string;
+  showOnline: boolean;
+  onlineSortOrder: number;
+}
+
+export interface StorefrontConfig {
+  id: string;
+  storeName: string;
+  logoUrl?: string;
+  deliveryEtaText: string;
+  isStoreOpen: boolean;
+  closedMessage: string;
+  defaultCity: string;
+  serviceablePincodes: string[];
+  storeLat?: number;
+  storeLng?: number;
+  serviceRadiusKm?: number;
+  deliveryFee: number;
+  freeDeliveryAbove: number;
+  handlingCharge: number;
+  minOrderAmount: number;
+  codEnabled: boolean;
+  cancellationPolicy: string;
+  heroBanner: StorefrontHeroBanner;
+  promoCards: StorefrontPromoCard[];
+  usefulLinks: string[];
+  copyrightText: string;
+  supportPhone?: string;
+  supportEmail?: string;
+  updatedAt?: string;
 }
 

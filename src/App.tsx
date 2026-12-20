@@ -3,7 +3,7 @@ import {
   ShoppingBag, ShoppingCart, Package, Boxes, Users, Receipt, Settings, Store, 
   Headphones, LogOut, FileSpreadsheet, Download, Smartphone, Monitor,
   ShieldCheck, X, Calculator, LayoutGrid, ChevronDown, Maximize2, Minimize2,
-  Sparkles, Lock, Wrench, Tag, BarChart3, Bell
+  Sparkles, Lock, Wrench, Tag, BarChart3, Bell, Truck
 } from 'lucide-react';
 import { BillingSection } from './components/billing/BillingSection';
 import { ToastContainer, ToastMessage } from './components/common/Toast';
@@ -24,6 +24,8 @@ import { useSalesStore } from './store/useSalesStore';
 import { useBillingStore } from './store/useBillingStore';
 import { useSettingsStore } from './store/useSettingsStore';
 import { useChatbotStore } from './store/useChatbotStore';
+import { useOnlineOrderStore } from './store/useOnlineOrderStore';
+import { playCashChime } from './utils/audio';
 import { initializeRealtimeLiveSync, updateRealtimePresence, useRealtimeStore } from './lib/realtimeSync';
 import { getSupabaseClient } from './lib/supabase';
 import { db } from './lib/db';
@@ -35,6 +37,10 @@ const ProductsSection = lazy(() => import('./components/products/ProductsSection
 const InventorySection = lazy(() => import('./components/inventory/InventorySection').then(m => ({ default: m.InventorySection })));
 const CustomersSection = lazy(() => import('./components/customers/CustomersSection').then(m => ({ default: m.CustomersSection })));
 const SalesSection = lazy(() => import('./components/sales/SalesSection').then(m => ({ default: m.SalesSection })));
+const OrdersSection = lazy(() => import('./components/orders/OrdersSection').then(m => ({ default: m.OrdersSection })));
+const OnlineStoreSection = lazy(() => import('./components/onlineStore/OnlineStoreSection').then(m => ({ default: m.OnlineStoreSection })));
+const PickerPortalSection = lazy(() => import('./components/orders/PickerPortalSection').then(m => ({ default: m.PickerPortalSection })));
+const DeliveryPartnerPortalSection = lazy(() => import('./components/orders/DeliveryPartnerPortalSection').then(m => ({ default: m.DeliveryPartnerPortalSection })));
 const PromotionsSection = lazy(() => import('./components/promotions/PromotionsSection').then(m => ({ default: m.PromotionsSection })));
 const SettingsSection = lazy(() => import('./components/settings/SettingsSection').then(m => ({ default: m.SettingsSection })));
 
@@ -87,9 +93,9 @@ const InventoryChangeLogModal = lazy(() => import('./components/inventory/Invent
 const NotificationBoxModal = lazy(() => import('./components/common/NotificationBoxModal').then(m => ({ default: m.NotificationBoxModal })));
 import { APP_NOTIFICATIONS, LATEST_NOTIFICATION_ID } from './data/notifications';
 
-export type MainSection = 'billing' | 'products' | 'inventory' | 'customers' | 'sales' | 'promotions' | 'settings';
+export type MainSection = 'billing' | 'products' | 'inventory' | 'customers' | 'sales' | 'orders' | 'onlineStore' | 'pickerPortal' | 'deliveryPortal' | 'promotions' | 'settings';
 
-const VALID_SECTIONS: MainSection[] = ['billing', 'products', 'inventory', 'customers', 'sales', 'promotions', 'settings'];
+const VALID_SECTIONS: MainSection[] = ['billing', 'products', 'inventory', 'customers', 'sales', 'orders', 'onlineStore', 'pickerPortal', 'deliveryPortal', 'promotions', 'settings'];
 
 function getInitialSection(): MainSection {
   // Always open on the Invoicing counter as the primary main home page
@@ -159,10 +165,69 @@ export function App() {
   const loadInvoices = useSalesStore((state) => state.loadInvoices);
   const cartItemsCount = useBillingStore((state) => state.items.length);
   const products = useProductStore((state) => state.products);
+  const onlineOrders = useOnlineOrderStore((state) => state.orders);
+  const loadOnlineOrders = useOnlineOrderStore((state) => state.loadOrders);
+  const pendingOrdersCount = useMemo(
+    () => onlineOrders.filter((o) => o.status === 'pending').length,
+    [onlineOrders]
+  );
   const lowStockCount = useMemo(
     () => products.filter(p => p.isActive !== false && p.stockQty <= p.minStockLevel && p.stockQty >= 0).length,
     [products]
   );
+
+  const [incomingOrderPopupId, setIncomingOrderPopupId] = useState<string | null>(null);
+  const [isAcceptingPopupOrder, setIsAcceptingPopupOrder] = useState(false);
+  const [openNavGroup, setOpenNavGroup] = useState<'catalog' | 'business' | 'online' | null>(null);
+  const navMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!openNavGroup) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (navMenuRef.current && !navMenuRef.current.contains(e.target as Node)) {
+        setOpenNavGroup(null);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenNavGroup(null);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [openNavGroup]);
+
+  // Load & subscribe to real-time online COD orders
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    void loadOnlineOrders();
+    const client = getSupabaseClient();
+    if (!client) return;
+    const channel = client
+      .channel('pos_online_orders_feed')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'online_orders' }, async (payload: any) => {
+        await loadOnlineOrders();
+        playCashChime();
+        if (payload?.new?.id) {
+          setIncomingOrderPopupId(String(payload.new.id));
+        }
+        const num = payload?.new?.order_number || 'New Order';
+        const cname = payload?.new?.customer_name || 'Online Customer';
+        setToasts((prev) => [
+          ...prev,
+          { id: String(Date.now() + Math.random()), type: 'info', title: `New COD Order ${num}`, description: `From ${cname}` },
+        ]);
+      })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'online_orders' }, () => {
+        void loadOnlineOrders();
+      })
+      .subscribe();
+    return () => {
+      void client.removeChannel(channel);
+    };
+  }, [isAuthenticated, loadOnlineOrders]);
 
   // Preload lazy workspace tab chunks during idle time after login for instant tab switching
   useEffect(() => {
@@ -495,10 +560,28 @@ export function App() {
     { id: 'inventory', label: 'Stock', icon: <Boxes className="w-4 h-4 text-current" />, shortcut: '' },
     { id: 'customers', label: 'Khata', icon: <Users className="w-4 h-4 text-current" />, shortcut: '' },
     { id: 'sales', label: 'Sales', icon: <Receipt className="w-4 h-4 text-current" />, shortcut: '' },
+    { id: 'orders', label: 'Orders', icon: <ShoppingBag className="w-4 h-4 text-current" />, shortcut: '' },
+    { id: 'onlineStore', label: 'Online Store', icon: <Store className="w-4 h-4 text-current" />, shortcut: '' },
+    { id: 'pickerPortal', label: 'Picker', icon: <Package className="w-4 h-4 text-current" />, shortcut: '' },
+    { id: 'deliveryPortal', label: 'Delivery', icon: <Truck className="w-4 h-4 text-current" />, shortcut: '' },
     { id: 'promotions', label: 'Offers', icon: <Tag className="w-4 h-4 text-current" />, shortcut: '' },
     { id: 'settings', label: 'Settings', icon: <Settings className="w-4 h-4 text-current" />, shortcut: '', adminOnly: true },
   ];
-  const navItems = allNavItems.filter((item) => effectivePermissions[item.id] !== false);
+  const navItems = allNavItems.filter((item) => {
+    if (item.id === 'pickerPortal' || item.id === 'deliveryPortal') {
+      return Boolean(effectivePermissions[item.id]);
+    }
+    return effectivePermissions[item.id] !== false;
+  });
+
+  useEffect(() => {
+    if (!isAuthenticated || !user) return;
+    if (user.role === 'picker' && activeSection !== 'pickerPortal') {
+      setActiveSection('pickerPortal');
+    } else if (user.role === 'delivery_partner' && activeSection !== 'deliveryPortal') {
+      setActiveSection('deliveryPortal');
+    }
+  }, [isAuthenticated, user, activeSection]);
   const desktopNavItems = navItems.filter((item) => item.id !== 'settings');
   const canAccessSettings = effectivePermissions['settings'] !== false;
 
@@ -532,36 +615,137 @@ export function App() {
           <div className="hidden md:block h-8 w-px bg-white/15 ml-2 mr-1" />
         </div>
 
-        {/* CENTER: Desktop Navigation Items */}
-        <nav className="hidden md:flex items-center gap-1 overflow-x-auto no-scrollbar py-1 min-w-0">
-          {desktopNavItems.map((item) => {
-            const isActive = activeSection === item.id;
-            const tooltip = item.shortcut ? `${item.label} (${item.shortcut})` : item.label;
+        {/* CENTER: Categorized Desktop Navigation */}
+        <nav ref={navMenuRef} className="hidden md:flex items-center gap-1.5 py-1 min-w-0">
+          {desktopNavItems
+            .filter((item) => item.id === 'billing' || item.id === 'pickerPortal' || item.id === 'deliveryPortal')
+            .map((item) => {
+              const isActive = activeSection === item.id;
+              const tooltip = item.shortcut ? `${item.label} (${item.shortcut})` : item.label;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => {
+                    setOpenNavGroup(null);
+                    navigateToSection(item.id);
+                  }}
+                  title={tooltip}
+                  aria-label={item.label}
+                  className={`relative flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-[8px] text-[13px] font-semibold tracking-wide transition-colors cursor-pointer shrink-0 ${
+                    isActive
+                      ? 'bg-[#2161E8] text-white shadow-xs'
+                      : 'text-white/85 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  {item.icon}
+                  <span>{item.label}</span>
+                  {item.id === 'billing' && cartItemsCount > 0 && (
+                    <span className="min-w-[18px] h-[18px] px-1.5 rounded-full bg-[#E5484D] text-white text-[10px] tabular-nums font-bold flex items-center justify-center">
+                      {cartItemsCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+
+          {([
+            {
+              key: 'catalog' as const,
+              label: 'Catalog',
+              icon: <Package className="w-4 h-4" />,
+              ids: ['products', 'inventory', 'promotions'] as MainSection[],
+              badgeCount: lowStockCount,
+              badgeColor: 'bg-[#F97316]',
+              pulse: false,
+            },
+            {
+              key: 'business' as const,
+              label: 'Business',
+              icon: <Users className="w-4 h-4" />,
+              ids: ['customers', 'sales'] as MainSection[],
+              badgeCount: 0,
+              badgeColor: '',
+              pulse: false,
+            },
+            {
+              key: 'online' as const,
+              label: 'Online Store',
+              icon: <Store className="w-4 h-4" />,
+              ids: ['orders', 'onlineStore'] as MainSection[],
+              badgeCount: pendingOrdersCount,
+              badgeColor: 'bg-[#E5484D]',
+              pulse: true,
+            },
+          ]).map((group) => {
+            const groupItems = desktopNavItems.filter((item) => group.ids.includes(item.id));
+            if (groupItems.length === 0) return null;
+            const isGroupActive = groupItems.some((item) => item.id === activeSection);
+            const isOpen = openNavGroup === group.key;
             return (
-              <button
-                key={item.id}
-                onClick={() => navigateToSection(item.id)}
-                title={tooltip}
-                aria-label={item.label}
-                className={`relative flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-[8px] text-[13px] font-semibold tracking-wide transition-colors cursor-pointer shrink-0 ${
-                  isActive
-                    ? 'bg-[#2161E8] text-white shadow-xs'
-                    : 'text-white/85 hover:bg-white/10 hover:text-white'
-                }`}
-              >
-                {item.icon}
-                <span>{item.label}</span>
-                {item.id === 'billing' && cartItemsCount > 0 && (
-                  <span className="min-w-[18px] h-[18px] px-1.5 rounded-full bg-[#E5484D] text-white text-[10px] tabular-nums font-bold flex items-center justify-center">
-                    {cartItemsCount}
-                  </span>
+              <div key={group.key} className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setOpenNavGroup((prev) => (prev === group.key ? null : group.key))}
+                  aria-expanded={isOpen}
+                  aria-haspopup="true"
+                  className={`flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-[8px] text-[13px] font-semibold tracking-wide transition-colors cursor-pointer ${
+                    isGroupActive || isOpen
+                      ? 'bg-[#2161E8] text-white shadow-xs'
+                      : 'text-white/85 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  {group.icon}
+                  <span>{group.label}</span>
+                  {group.badgeCount > 0 && (
+                    <span
+                      className={`min-w-[18px] h-[18px] px-1.5 rounded-full ${group.badgeColor} text-white text-[10px] tabular-nums font-bold flex items-center justify-center ${
+                        group.pulse ? 'animate-pulse' : ''
+                      }`}
+                    >
+                      {group.badgeCount}
+                    </span>
+                  )}
+                  <ChevronDown className={`w-3.5 h-3.5 opacity-80 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                </button>
+
+                {isOpen && (
+                  <div className="absolute left-0 top-full mt-1.5 w-52 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 text-slate-800">
+                    {groupItems.map((item) => {
+                      const isActive = activeSection === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            setOpenNavGroup(null);
+                            navigateToSection(item.id);
+                          }}
+                          className={`w-full px-3.5 py-2 text-left text-[13px] font-semibold flex items-center justify-between transition-colors cursor-pointer ${
+                            isActive
+                              ? 'bg-blue-50 text-[#2161E8]'
+                              : 'text-slate-700 hover:bg-slate-50 hover:text-slate-900'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <span className={isActive ? 'text-[#2161E8]' : 'text-slate-400'}>{item.icon}</span>
+                            <span>{item.label}</span>
+                          </span>
+                          {item.id === 'inventory' && lowStockCount > 0 && (
+                            <span className="min-w-[18px] h-[18px] px-1.5 rounded-full bg-[#F97316] text-white text-[10px] tabular-nums font-bold flex items-center justify-center">
+                              {lowStockCount}
+                            </span>
+                          )}
+                          {item.id === 'orders' && pendingOrdersCount > 0 && (
+                            <span className="min-w-[18px] h-[18px] px-1.5 rounded-full bg-[#E5484D] text-white text-[10px] tabular-nums font-bold flex items-center justify-center">
+                              {pendingOrdersCount}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
                 )}
-                {item.id === 'inventory' && lowStockCount > 0 && (
-                  <span className="min-w-[18px] h-[18px] px-1.5 rounded-full bg-[#F97316] text-white text-[10px] tabular-nums font-bold flex items-center justify-center">
-                    {lowStockCount}
-                  </span>
-                )}
-              </button>
+              </div>
             );
           })}
         </nav>
@@ -974,6 +1158,20 @@ export function App() {
                 {activeSection === 'inventory' && <InventorySection onToast={addToast} />}
                 {activeSection === 'customers' && <CustomersSection onToast={addToast} />}
                 {activeSection === 'sales' && <SalesSection onToast={addToast} onNavigateToBilling={() => navigateToSection('billing')} />}
+                {activeSection === 'orders' && (
+                  <OrdersSection
+                    onToast={addToast}
+                    onOrderAccepted={(order) => {
+                      useBillingStore.getState().openOnlineOrderCart(order);
+                      navigateToSection('billing');
+                    }}
+                  />
+                )}
+                {activeSection === 'onlineStore' && (
+                  <OnlineStoreSection onToast={addToast} onCancel={() => navigateToSection('billing')} />
+                )}
+                {activeSection === 'pickerPortal' && <PickerPortalSection onToast={addToast} />}
+                {activeSection === 'deliveryPortal' && <DeliveryPartnerPortalSection onToast={addToast} />}
                 {activeSection === 'promotions' && <PromotionsSection onToast={addToast} />}
                 {activeSection === 'settings' && (isAdmin ? (
                   <SettingsSection onToast={addToast} />
@@ -1221,6 +1419,92 @@ export function App() {
           }}
         />
       </Suspense>
+
+      {/* Global New Online COD Order Pop-Up Modal */}
+      {(() => {
+        const popupOrder = incomingOrderPopupId
+          ? onlineOrders.find((o) => o.id === incomingOrderPopupId && o.status === 'pending')
+          : null;
+        if (!popupOrder) return null;
+        const addr = popupOrder.deliveryAddress;
+        return (
+          <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="bg-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden border-2 border-[#0C831F]">
+              <div className="bg-[#0C831F] text-white p-5 flex items-center justify-between">
+                <div>
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-100">
+                    New Online COD Order
+                  </div>
+                  <h3 className="text-xl font-black mt-0.5">{popupOrder.orderNumber}</h3>
+                </div>
+                <div className="text-right">
+                  <div className="text-xl font-black">₹{popupOrder.netPayable.toFixed(0)}</div>
+                  <div className="text-[10px] font-bold uppercase text-emerald-100">Cash on Delivery</div>
+                </div>
+              </div>
+
+              <div className="p-5 space-y-4 text-xs">
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                  <div className="font-black text-sm text-[#10213F]">{popupOrder.customerName}</div>
+                  <div className="text-slate-600 font-semibold">{popupOrder.customerMobile}</div>
+                  <div className="text-slate-500">
+                    {addr.addressLine1}, {addr.city} - {addr.pincode}
+                  </div>
+                </div>
+
+                <div className="border border-slate-200 rounded-xl divide-y divide-slate-100 max-h-40 overflow-y-auto">
+                  {popupOrder.items.map((item) => (
+                    <div key={item.id} className="px-3 py-2 flex items-center justify-between">
+                      <span className="font-bold text-slate-800">
+                        {item.productName} × {item.qty} {item.unit}
+                      </span>
+                      <span className="font-bold text-slate-700">₹{item.lineTotal.toFixed(0)}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIncomingOrderPopupId(null);
+                      navigateToSection('orders');
+                    }}
+                    className="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer"
+                  >
+                    Open Orders
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isAcceptingPopupOrder}
+                    onClick={async () => {
+                      setIsAcceptingPopupOrder(true);
+                      const res = await useOnlineOrderStore.getState().transitionOrderStatus({
+                        orderId: popupOrder.id,
+                        nextStatus: 'accepted',
+                        staffId: user?.id,
+                        staffName: user?.name || user?.email || 'POS Staff',
+                      });
+                      setIsAcceptingPopupOrder(false);
+                      if (!res.success) {
+                        addToast('error', 'Could not accept order', res.error);
+                        return;
+                      }
+                      setIncomingOrderPopupId(null);
+                      useBillingStore.getState().openOnlineOrderCart(res.order || popupOrder);
+                      navigateToSection('billing');
+                      addToast('success', `${popupOrder.orderNumber} Accepted`, 'Scan products to verify & pack.');
+                    }}
+                    className="flex-1 py-2.5 rounded-xl bg-[#0C831F] hover:bg-[#096b19] text-white font-black cursor-pointer disabled:opacity-50"
+                  >
+                    {isAcceptingPopupOrder ? 'Accepting...' : '✓ Accept & Pack'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* PIN Lock Gate Modal for Products, Stock & Settings */}
       <PinUnlockModal

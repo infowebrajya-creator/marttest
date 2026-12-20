@@ -10,7 +10,9 @@ export type ComplianceEventAction =
   | 'PAYMENT_MODE_SWITCH'
   | 'REPRINT_INVOICE'
   | 'REPRINT_OVERRIDE'
-  | 'STOCK_ADJUSTMENT';
+  | 'STOCK_ADJUSTMENT'
+  | 'MASTER_DATA_EXPORT'
+  | 'MASTER_DATA_IMPORT';
 
 export interface ComplianceAuditInput {
   action: ComplianceEventAction;
