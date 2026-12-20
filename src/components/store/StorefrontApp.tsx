@@ -557,93 +557,92 @@ export const StorefrontApp: React.FC = () => {
     return (
       <div
         key={product.id}
-        className="relative bg-white rounded-xl border border-[#14181F]/8 hover:border-[#14181F]/20 p-3 flex flex-col justify-between transition-[border-color,box-shadow] duration-150"
+        className="relative bg-white rounded-2xl border border-[#14181F]/8 hover:border-[#14181F]/20 p-2.5 flex flex-col justify-between transition-[border-color,box-shadow] duration-150"
       >
-        {discountPct > 0 && (
-          <div className="absolute top-2.5 left-2.5 z-10 bg-[#0C831F] text-white text-[10px] font-medium px-2 py-0.5 rounded-md tabular-nums">
-            {discountPct}% off
-          </div>
-        )}
-
-        <button
-          type="button"
-          onClick={() => setSelectedProduct(product)}
-          className="h-32 w-full flex items-center justify-center p-2 cursor-pointer relative rounded-lg bg-[#FAF9F6]"
-        >
-          {product.imageUrl ? (
-            <img src={product.imageUrl} alt={product.name} className="max-h-full max-w-full object-contain" />
-          ) : (
-            <div className="w-16 h-16 rounded-lg bg-white border border-[#14181F]/8 flex items-center justify-center text-[#14181F]/30">
-              <Package className="w-7 h-7" strokeWidth={1.5} />
-            </div>
-          )}
-          {outOfStock && (
-            <span className="absolute inset-0 bg-white/85 rounded-lg flex items-center justify-center text-[11px] font-medium text-rose-600">
-              Out of stock
-            </span>
-          )}
-        </button>
-
-        <div className="space-y-1.5 mt-2.5">
-          <div className="inline-flex items-center gap-1 text-[11px] font-medium text-[#14181F]/55">
-            <Clock className="w-3 h-3" strokeWidth={1.5} />
-            <span>15 min</span>
-          </div>
-
-          <h3
+        <div className="relative mb-3">
+          <button
+            type="button"
             onClick={() => setSelectedProduct(product)}
-            className="text-[13px] font-medium text-[#14181F] leading-snug line-clamp-2 min-h-[36px] cursor-pointer hover:text-[#0C831F]"
+            className="h-32 w-full flex items-center justify-center p-2 cursor-pointer relative rounded-xl bg-[#F5F7FA]"
           >
-            {product.name}
-          </h3>
+            {product.imageUrl ? (
+              <img src={product.imageUrl} alt={product.name} className="max-h-full max-w-full object-contain" />
+            ) : (
+              <div className="w-14 h-14 rounded-lg bg-white border border-[#14181F]/8 flex items-center justify-center text-[#14181F]/30">
+                <Package className="w-6 h-6" strokeWidth={1.5} />
+              </div>
+            )}
+            {outOfStock && (
+              <span className="absolute inset-0 bg-white/85 rounded-xl flex items-center justify-center text-[11px] font-medium text-rose-600">
+                Out of stock
+              </span>
+            )}
+          </button>
 
-          <div className="text-[11px] text-[#14181F]/55">
-            {product.packInfo ? product.packInfo : `1 ${product.unit}`}
-          </div>
-
-          <div className="pt-1 flex items-center justify-between gap-2">
-            <div className="tabular-nums">
-              <div className="text-[14px] font-semibold text-[#14181F]">{formatMoney(price)}</div>
-              {product.mrp > price && (
-                <div className="text-[11px] text-[#14181F]/40 line-through">{formatMoney(product.mrp)}</div>
-              )}
-            </div>
-
+          {/* Overlapping Blinkit ADD / Stepper button */}
+          <div className="absolute right-1.5 -bottom-2.5 z-10">
             {outOfStock ? (
-              <button
-                type="button"
-                disabled
-                className="px-3 py-1.5 rounded-lg border border-[#14181F]/10 bg-[#FAF9F6] text-[#14181F]/35 text-[11px] font-medium cursor-not-allowed"
-              >
+              <span className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-400 text-[11px] font-medium shadow-xs">
                 Sold out
-              </button>
+              </span>
             ) : qtyInCart > 0 ? (
-              <div className="inline-flex items-center rounded-lg bg-[#0C831F] text-white font-medium text-xs">
+              <div className="inline-flex items-center rounded-lg bg-[#0C831F] text-white font-semibold text-xs shadow-sm">
                 <button
                   type="button"
                   onClick={() => updateCartQty(product.id, qtyInCart - 1, product.stockQty)}
                   className="px-2 py-1.5 hover:bg-black/15 rounded-l-lg cursor-pointer"
                 >
-                  <Minus className="w-3 h-3" strokeWidth={1.75} />
+                  <Minus className="w-3 h-3" strokeWidth={2} />
                 </button>
-                <span className="px-2 tabular-nums">{qtyInCart}</span>
+                <span className="px-1.5 tabular-nums">{qtyInCart}</span>
                 <button
                   type="button"
                   onClick={() => updateCartQty(product.id, qtyInCart + 1, product.stockQty)}
                   className="px-2 py-1.5 hover:bg-black/15 rounded-r-lg cursor-pointer"
                 >
-                  <Plus className="w-3 h-3" strokeWidth={1.75} />
+                  <Plus className="w-3 h-3" strokeWidth={2} />
                 </button>
               </div>
             ) : (
               <button
                 type="button"
                 onClick={() => addToCart(product.id, 1, product.stockQty)}
-                className="px-3.5 py-1.5 rounded-lg border border-[#0C831F]/40 bg-white hover:bg-[#0C831F] text-[#0C831F] hover:text-white text-xs font-medium transition-colors cursor-pointer"
+                className="px-3.5 py-1 rounded-lg border border-[#0C831F] bg-white hover:bg-[#0C831F] text-[#0C831F] hover:text-white text-[11px] font-bold shadow-xs transition-colors cursor-pointer"
               >
-                Add
+                ADD
               </button>
             )}
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <div className="text-[11px] font-medium text-[#14181F]/60">
+            {product.packInfo ? product.packInfo : `1 ${product.unit}`}
+          </div>
+
+          <div className="flex items-baseline gap-1.5 tabular-nums">
+            <span className="text-sm font-semibold text-[#14181F]">{formatMoney(price)}</span>
+            {product.mrp > price && (
+              <span className="text-[11px] text-[#14181F]/40 line-through">{formatMoney(product.mrp)}</span>
+            )}
+          </div>
+
+          {discountPct > 0 && (
+            <div className="text-[10px] font-semibold text-[#2563EB] tabular-nums">
+              {discountPct}% OFF on MRP
+            </div>
+          )}
+
+          <h3
+            onClick={() => setSelectedProduct(product)}
+            className="text-xs font-medium text-[#14181F] leading-snug line-clamp-2 min-h-[32px] cursor-pointer hover:text-[#0C831F]"
+          >
+            {product.name}
+          </h3>
+
+          <div className="inline-flex items-center gap-1 text-[10px] font-medium text-[#14181F]/55 pt-0.5">
+            <Clock className="w-2.5 h-2.5" strokeWidth={1.75} />
+            <span>15 mins</span>
           </div>
         </div>
       </div>
@@ -664,7 +663,13 @@ export const StorefrontApp: React.FC = () => {
       )}
 
       {/* STICKY HEADER */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-xs border-b border-[#14181F]/8">
+      <header
+        className={`sticky top-0 z-40 border-b border-[#14181F]/8 ${
+          view === 'order_again' || view === 'categories_tab'
+            ? 'bg-gradient-to-b from-[#F7D96B] via-[#FCEB9C] to-[#FFFDF5] md:bg-none md:bg-white/95'
+            : 'bg-white/95 backdrop-blur-xs'
+        }`}
+      >
         {/* MOBILE HEADER (< 768px) */}
         <div className="md:hidden px-3.5 pt-3 pb-2.5 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
@@ -1652,21 +1657,40 @@ export const StorefrontApp: React.FC = () => {
               </div>
 
               <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 space-y-3 mb-28 md:mb-0">
-                <h3 className="text-base font-semibold">Bill Details</h3>
+                {config.freeDeliveryAbove > 0 && cartDetails.itemsTotal < config.freeDeliveryAbove && (
+                  <div className="rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] p-3 space-y-1.5">
+                    <div className="text-xs font-semibold text-[#1D4ED8]">
+                      Get FREE delivery — Add products worth{' '}
+                      {formatMoney(config.freeDeliveryAbove - cartDetails.itemsTotal)} more
+                    </div>
+                    <div className="h-1.5 rounded-full bg-white overflow-hidden">
+                      <div
+                        className="h-full bg-[#2563EB] transition-all"
+                        style={{
+                          width: `${Math.min(
+                            100,
+                            Math.round((cartDetails.itemsTotal / config.freeDeliveryAbove) * 100)
+                          )}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
+                <h3 className="text-base font-semibold">Bill details</h3>
                 <div className="space-y-1.5 text-xs text-slate-600 tabular-nums">
                   <div className="flex justify-between">
-                    <span>Items total</span>
+                    <span className="border-b border-dotted border-slate-300">Items total</span>
                     <span className="font-medium text-slate-900">{formatMoney(cartDetails.itemsTotal)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Delivery charge</span>
+                    <span className="border-b border-dotted border-slate-300">Delivery charge</span>
                     <span className="font-medium text-[#0C831F]">
                       {cartDetails.deliveryCharge === 0 ? 'FREE' : formatMoney(cartDetails.deliveryCharge)}
                     </span>
                   </div>
                   {cartDetails.handlingCharge > 0 && (
                     <div className="flex justify-between">
-                      <span>Handling charge</span>
+                      <span className="border-b border-dotted border-slate-300">Handling charge</span>
                       <span className="font-medium text-slate-900">{formatMoney(cartDetails.handlingCharge)}</span>
                     </div>
                   )}
@@ -2309,37 +2333,37 @@ export const StorefrontApp: React.FC = () => {
             </button>
           )}
 
-          <nav className="pointer-events-auto bg-white/95 backdrop-blur-md border border-[#14181F]/10 rounded-2xl shadow-lg px-2 py-1.5 grid grid-cols-3 gap-1">
+          <nav className="pointer-events-auto bg-white/95 backdrop-blur-md border border-[#14181F]/10 rounded-full shadow-xl px-2 py-1.5 grid grid-cols-3 gap-1">
             <button
               type="button"
               onClick={() => setView('home')}
-              className={`py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-[11px] font-medium cursor-pointer ${
-                view === 'home' ? 'bg-[#EBFFEF] text-[#0C831F]' : 'text-[#14181F]/65'
+              className={`py-1.5 rounded-full flex flex-col items-center gap-0.5 text-[11px] cursor-pointer ${
+                view === 'home' ? 'bg-[#F3F5F8] text-[#14181F] font-semibold' : 'text-[#14181F]/60 font-medium'
               }`}
             >
-              <Home className="w-4 h-4" strokeWidth={1.5} />
+              <Home className="w-4 h-4" strokeWidth={1.75} />
               <span>Home</span>
             </button>
             <button
               type="button"
               onClick={() => setView('order_again')}
-              className={`py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-[11px] font-medium cursor-pointer ${
-                view === 'order_again' ? 'bg-[#EBFFEF] text-[#0C831F]' : 'text-[#14181F]/65'
+              className={`py-1.5 rounded-full flex flex-col items-center gap-0.5 text-[11px] cursor-pointer ${
+                view === 'order_again' ? 'bg-[#F3F5F8] text-[#14181F] font-semibold' : 'text-[#14181F]/60 font-medium'
               }`}
             >
-              <RotateCcw className="w-4 h-4" strokeWidth={1.5} />
+              <RotateCcw className="w-4 h-4" strokeWidth={1.75} />
               <span>Order Again</span>
             </button>
             <button
               type="button"
               onClick={() => setView('categories_tab')}
-              className={`py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-[11px] font-medium cursor-pointer ${
+              className={`py-1.5 rounded-full flex flex-col items-center gap-0.5 text-[11px] cursor-pointer ${
                 view === 'categories_tab' || view === 'category'
-                  ? 'bg-[#EBFFEF] text-[#0C831F]'
-                  : 'text-[#14181F]/65'
+                  ? 'bg-[#F3F5F8] text-[#14181F] font-semibold'
+                  : 'text-[#14181F]/60 font-medium'
               }`}
             >
-              <LayoutGrid className="w-4 h-4" strokeWidth={1.5} />
+              <LayoutGrid className="w-4 h-4" strokeWidth={1.75} />
               <span>Categories</span>
             </button>
           </nav>
