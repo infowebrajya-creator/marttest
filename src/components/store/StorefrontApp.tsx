@@ -27,6 +27,9 @@ import {
   Download,
   Trash2,
   ClipboardList,
+  Home,
+  LayoutGrid,
+  RotateCcw,
 } from 'lucide-react';
 import { getSupabaseClient } from '../../lib/supabase';
 import { db } from '../../lib/db';
@@ -111,6 +114,7 @@ export const StorefrontApp: React.FC = () => {
     saveAddress,
     deleteAddress,
     addToCart,
+    reorderItems,
     updateCartQty,
     placeCodOrder,
     cancelMyOrder,
@@ -121,13 +125,36 @@ export const StorefrontApp: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
 
-  const [view, setView] = useState<'home' | 'category' | 'search' | 'checkout' | 'orders' | 'success'>('home');
+  const [view, setView] = useState<
+    'home' | 'order_again' | 'categories_tab' | 'category' | 'search' | 'checkout' | 'orders' | 'success'
+  >('home');
   const [accountTab, setAccountTab] = useState<'orders' | 'addresses'>('orders');
   const [selectedOrderDetailId, setSelectedOrderDetailId] = useState<string | null>(null);
   const [copiedOrderId, setCopiedOrderId] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | 'in_stock' | 'price_asc'>('all');
   const [search, setSearch] = useState('');
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('webrajya_recent_searches_v1');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const saveRecentSearch = (term: string) => {
+    const clean = term.trim();
+    if (!clean) return;
+    setRecentSearches((prev) => {
+      const next = [clean, ...prev.filter((t) => t.toLowerCase() !== clean.toLowerCase())].slice(0, 8);
+      try {
+        localStorage.setItem('webrajya_recent_searches_v1', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
 
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
@@ -357,18 +384,45 @@ export const StorefrontApp: React.FC = () => {
     );
   }, [products, search]);
 
-  const categoryProducts = useMemo(() => {
-    if (selectedCategory === 'All') return products;
-    return products.filter((p) => p.category === selectedCategory);
-  }, [products, selectedCategory]);
-
   const productMap = useMemo(() => {
     const m = new Map<string, Product>();
     for (const p of products) m.set(p.id, p);
     return m;
   }, [products]);
 
+  const previouslyBoughtProducts = useMemo(() => {
+    const seen = new Set<string>();
+    const list: Product[] = [];
+    for (const order of myOrders) {
+      for (const item of order.items) {
+        if (seen.has(item.productId)) continue;
+        const prod = productMap.get(item.productId);
+        if (prod) {
+          seen.add(item.productId);
+          list.push(prod);
+        }
+      }
+    }
+    return list;
+  }, [myOrders, productMap]);
+
   const getEffectivePrice = (p: Product) => p.onlinePrice ?? p.saleRate;
+
+  const categoryProducts = useMemo(() => {
+    let base =
+      selectedCategory === 'All'
+        ? products
+        : selectedCategory === '__previously_bought__'
+        ? previouslyBoughtProducts
+        : products.filter((p) => p.category === selectedCategory);
+
+    if (categoryFilter === 'in_stock') {
+      base = base.filter((p) => p.stockQty > 0);
+    } else if (categoryFilter === 'price_asc') {
+      base = [...base].sort((a, b) => (a.onlinePrice ?? a.saleRate) - (b.onlinePrice ?? b.saleRate));
+    }
+    return base;
+  }, [products, selectedCategory, categoryFilter, previouslyBoughtProducts]);
 
   const cartDetails = useMemo(() => {
     let itemsTotal = 0;
@@ -611,7 +665,110 @@ export const StorefrontApp: React.FC = () => {
 
       {/* STICKY HEADER */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-xs border-b border-[#14181F]/8">
-        <div className="max-w-[1320px] mx-auto px-4 md:px-6 h-16 flex items-center justify-between gap-4">
+        {/* MOBILE HEADER (< 768px) */}
+        <div className="md:hidden px-3.5 pt-3 pb-2.5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setIsLocationOpen(true)}
+              className="text-left min-w-0 flex-1 cursor-pointer"
+            >
+              <div className="text-[11px] font-medium text-[#0C831F] leading-none">
+                {config.storeName}
+              </div>
+              <div className="text-lg font-semibold text-[#14181F] leading-tight mt-0.5 flex items-center gap-1.5">
+                <span>{config.deliveryEtaText}</span>
+              </div>
+              <div className="text-xs text-[#14181F]/65 flex items-center gap-1 truncate">
+                <span className="truncate font-medium">
+                  {locationLabel || `Vasudev Nagar (${config.defaultCity})`}
+                </span>
+                <ChevronDown className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (!authUserId) {
+                  setIsAuthOpen(true);
+                } else {
+                  setAccountTab('orders');
+                  setSelectedOrderDetailId(null);
+                  setView('orders');
+                }
+              }}
+              aria-label="Account"
+              className="w-9 h-9 rounded-full bg-[#FAF9F6] border border-[#14181F]/12 flex items-center justify-center text-[#14181F] shrink-0 cursor-pointer"
+            >
+              <User className="w-4 h-4" strokeWidth={1.5} />
+            </button>
+          </div>
+
+          <div className="relative flex items-center">
+            <Search className="w-4 h-4 text-[#14181F]/45 absolute left-3.5" strokeWidth={1.5} />
+            <input
+              type="text"
+              value={search}
+              onFocus={() => {
+                if (view !== 'search') setView('search');
+              }}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setView('search');
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && search.trim()) {
+                  saveRecentSearch(search);
+                }
+              }}
+              placeholder="Search groceries, snacks, or staples"
+              className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-[#FAF9F6] border border-[#14181F]/10 text-sm text-[#14181F] placeholder:text-[#14181F]/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0C831F]/20"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                className="absolute right-3 text-[#14181F]/45 hover:text-[#14181F] cursor-pointer"
+              >
+                <X className="w-4 h-4" strokeWidth={1.5} />
+              </button>
+            )}
+          </div>
+
+          {(view === 'home' || view === 'categories_tab') && categories.length > 0 && (
+            <div className="flex items-center gap-4 overflow-x-auto no-scrollbar pt-0.5 border-t border-[#14181F]/6">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedCategory('All');
+                  setView('home');
+                }}
+                className={`py-1.5 text-xs font-medium whitespace-nowrap border-b-2 cursor-pointer ${
+                  view === 'home' ? 'border-[#0C831F] text-[#0C831F]' : 'border-transparent text-[#14181F]/60'
+                }`}
+              >
+                All
+              </button>
+              {categories.slice(0, 8).map((cat) => (
+                <button
+                  key={cat.name}
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory(cat.name);
+                    setView('category');
+                  }}
+                  className="py-1.5 text-xs font-medium whitespace-nowrap border-b-2 border-transparent text-[#14181F]/65 hover:text-[#0C831F] cursor-pointer"
+                >
+                  {formatCategoryLabel(cat.name)}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* DESKTOP HEADER (>= 768px) */}
+        <div className="hidden md:flex max-w-[1320px] mx-auto px-4 md:px-6 h-16 items-center justify-between gap-4">
           {/* Brand + Location */}
           <div className="flex items-center gap-5 shrink-0">
             <button
@@ -978,32 +1135,188 @@ export const StorefrontApp: React.FC = () => {
           </div>
         )}
 
+        {/* ORDER AGAIN VIEW (Mobile & Desktop) */}
+        {view === 'order_again' && (
+          <div className="space-y-6 pb-24 md:pb-6">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-[#14181F]">Order again</h2>
+              {myOrders.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAccountTab('orders');
+                    setSelectedOrderDetailId(null);
+                    setView('orders');
+                  }}
+                  className="text-xs font-medium text-[#0C831F] cursor-pointer"
+                >
+                  All orders ({myOrders.length})
+                </button>
+              )}
+            </div>
+
+            {categories.length > 0 && (
+              <section className="space-y-3">
+                <h3 className="text-sm font-semibold text-[#14181F]">Frequently bought</h3>
+                <div className="grid grid-cols-3 gap-2.5">
+                  {categories.slice(0, 6).map((cat) => {
+                    const catProds = products.filter((p) => p.category === cat.name);
+                    return (
+                      <button
+                        key={cat.name}
+                        type="button"
+                        onClick={() => {
+                          setSelectedCategory(cat.name);
+                          setView('category');
+                        }}
+                        className="rounded-xl bg-[#EFF6F3] border border-[#14181F]/6 p-2.5 text-center space-y-2 cursor-pointer"
+                      >
+                        <div className="grid grid-cols-2 gap-1">
+                          {[0, 1].map((idx) => (
+                            <div
+                              key={idx}
+                              className="aspect-square rounded-lg bg-white flex items-center justify-center p-1 overflow-hidden"
+                            >
+                              {catProds[idx]?.imageUrl ? (
+                                <img
+                                  src={catProds[idx].imageUrl}
+                                  alt=""
+                                  className="max-h-full max-w-full object-contain"
+                                />
+                              ) : (
+                                <Package className="w-4 h-4 text-[#14181F]/25" strokeWidth={1.5} />
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                        <div className="text-[11px] font-medium text-[#14181F] line-clamp-2 leading-tight">
+                          {formatCategoryLabel(cat.name)}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            <section className="space-y-3">
+              <h3 className="text-sm font-semibold text-[#14181F]">
+                {previouslyBoughtProducts.length > 0 ? 'Previously bought' : 'Popular daily essentials'}
+              </h3>
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-3">
+                {(previouslyBoughtProducts.length > 0 ? previouslyBoughtProducts : products.slice(0, 12)).map(
+                  renderProductCard
+                )}
+              </div>
+            </section>
+          </div>
+        )}
+
+        {/* MOBILE CATEGORIES TAB VIEW */}
+        {view === 'categories_tab' && (
+          <div className="space-y-5 pb-24 md:pb-6">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-[#14181F]">All categories</h2>
+              <span className="text-xs text-[#14181F]/55 tabular-nums">{categories.length} aisles</span>
+            </div>
+            <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-3">
+              {categories.map((cat) => (
+                <button
+                  key={cat.name}
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory(cat.name);
+                    setView('category');
+                  }}
+                  className="flex flex-col items-center text-center group cursor-pointer"
+                >
+                  <div className="w-full aspect-square rounded-xl bg-white border border-[#14181F]/8 flex items-center justify-center p-2 overflow-hidden">
+                    {cat.sampleImage ? (
+                      <img src={cat.sampleImage} alt={formatCategoryLabel(cat.name)} className="max-h-full max-w-full object-contain" />
+                    ) : (
+                      <Package className="w-6 h-6 text-[#14181F]/35" strokeWidth={1.5} />
+                    )}
+                  </div>
+                  <span className="text-[11px] font-medium text-[#14181F]/85 mt-1.5 line-clamp-2 leading-tight">
+                    {formatCategoryLabel(cat.name)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* BLINKIT SPLIT-PANE CATEGORY BROWSE VIEW */}
         {view === 'category' && (
-          <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white">
-            <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">
+          <div className="border border-[#14181F]/10 rounded-2xl overflow-hidden bg-white mb-20 md:mb-0">
+            <div className="px-4 py-3 border-b border-[#14181F]/8 flex flex-wrap items-center justify-between gap-2 bg-[#FAF9F6]">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setView('home')}
-                  className="p-1.5 rounded-lg hover:bg-slate-200 cursor-pointer"
+                  className="p-1.5 rounded-lg hover:bg-[#14181F]/8 cursor-pointer"
                 >
-                  <ArrowLeft className="w-4 h-4" />
+                  <ArrowLeft className="w-4 h-4" strokeWidth={1.5} />
                 </button>
-                <h2 className="text-sm font-black text-[#111827]">
-                  {selectedCategory === 'All' ? 'All Products' : selectedCategory} ({categoryProducts.length})
+                <h2 className="text-sm font-semibold text-[#14181F]">
+                  {selectedCategory === 'All'
+                    ? 'All Products'
+                    : selectedCategory === '__previously_bought__'
+                    ? 'Previously Bought'
+                    : formatCategoryLabel(selectedCategory)}{' '}
+                  <span className="text-[#14181F]/50 tabular-nums">({categoryProducts.length})</span>
                 </h2>
+              </div>
+
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                {[
+                  { id: 'all' as const, label: 'All' },
+                  { id: 'in_stock' as const, label: 'In stock' },
+                  { id: 'price_asc' as const, label: 'Price: Low to High' },
+                ].map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setCategoryFilter(f.id)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border cursor-pointer shrink-0 ${
+                      categoryFilter === f.id
+                        ? 'bg-[#0C831F] text-white border-[#0C831F]'
+                        : 'bg-white text-[#14181F]/70 border-[#14181F]/12'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
               </div>
             </div>
 
             <div className="grid grid-cols-12 min-h-[65vh]">
               {/* Left Sticky Category Sidebar */}
-              <aside className="col-span-4 sm:col-span-3 md:col-span-2 border-r border-slate-200 bg-white divide-y divide-slate-100 max-h-[75vh] overflow-y-auto">
+              <aside className="col-span-3 sm:col-span-3 md:col-span-2 border-r border-[#14181F]/8 bg-white divide-y divide-[#14181F]/6 max-h-[75vh] overflow-y-auto">
+                {previouslyBoughtProducts.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCategory('__previously_bought__')}
+                    className={`w-full px-2 py-3 text-left text-[11px] font-medium flex flex-col sm:flex-row items-center gap-1.5 relative cursor-pointer ${
+                      selectedCategory === '__previously_bought__'
+                        ? 'bg-[#EBFFEF] text-[#0C831F]'
+                        : 'text-[#14181F]/75 hover:bg-[#FAF9F6]'
+                    }`}
+                  >
+                    {selectedCategory === '__previously_bought__' && (
+                      <span className="absolute left-0 top-1 bottom-1 w-1 rounded-r bg-[#0C831F]" />
+                    )}
+                    <div className="w-8 h-8 rounded-lg bg-[#EBFFEF] flex items-center justify-center shrink-0 text-[#0C831F]">
+                      <RotateCcw className="w-4 h-4" strokeWidth={1.5} />
+                    </div>
+                    <span className="line-clamp-2 text-center sm:text-left">Previously Bought</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setSelectedCategory('All')}
-                  className={`w-full px-3 py-3 text-left text-xs font-bold flex items-center gap-2 relative cursor-pointer ${
-                    selectedCategory === 'All' ? 'bg-[#EBFFEF] text-[#0C831F]' : 'text-slate-600 hover:bg-slate-50'
+                  className={`w-full px-2.5 py-3 text-left text-xs font-medium flex items-center gap-2 relative cursor-pointer ${
+                    selectedCategory === 'All' ? 'bg-[#EBFFEF] text-[#0C831F]' : 'text-[#14181F]/70 hover:bg-[#FAF9F6]'
                   }`}
                 >
                   {selectedCategory === 'All' && (
@@ -1018,27 +1331,27 @@ export const StorefrontApp: React.FC = () => {
                       key={cat.name}
                       type="button"
                       onClick={() => setSelectedCategory(cat.name)}
-                      className={`w-full px-2.5 py-3 text-left text-[11px] font-bold flex flex-col sm:flex-row items-center gap-2 relative cursor-pointer ${
-                        isActive ? 'bg-[#EBFFEF] text-[#0C831F]' : 'text-slate-700 hover:bg-slate-50'
+                      className={`w-full px-2 py-3 text-left text-[11px] font-medium flex flex-col sm:flex-row items-center gap-1.5 relative cursor-pointer ${
+                        isActive ? 'bg-[#EBFFEF] text-[#0C831F]' : 'text-[#14181F]/75 hover:bg-[#FAF9F6]'
                       }`}
                     >
                       {isActive && <span className="absolute left-0 top-1 bottom-1 w-1 rounded-r bg-[#0C831F]" />}
-                      <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center shrink-0 overflow-hidden">
+                      <div className="w-8 h-8 rounded-lg bg-[#FAF9F6] flex items-center justify-center shrink-0 overflow-hidden">
                         {cat.sampleImage ? (
                           <img src={cat.sampleImage} alt="" className="w-full h-full object-contain" />
                         ) : (
-                          <Package className="w-4 h-4 text-slate-400" />
+                          <Package className="w-4 h-4 text-[#14181F]/35" strokeWidth={1.5} />
                         )}
                       </div>
-                      <span className="line-clamp-2 text-center sm:text-left">{cat.name}</span>
+                      <span className="line-clamp-2 text-center sm:text-left">{formatCategoryLabel(cat.name)}</span>
                     </button>
                   );
                 })}
               </aside>
 
               {/* Right Dense Product Grid */}
-              <div className="col-span-8 sm:col-span-9 md:col-span-10 p-3 bg-[#F7F9FC]">
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+              <div className="col-span-9 sm:col-span-9 md:col-span-10 p-2.5 sm:p-3 bg-[#FAF9F6]">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3">
                   {categoryProducts.map(renderProductCard)}
                 </div>
               </div>
@@ -1048,7 +1361,7 @@ export const StorefrontApp: React.FC = () => {
 
         {/* SEARCH RESULTS VIEW */}
         {view === 'search' && (
-          <div className="space-y-4">
+          <div className="space-y-5 pb-24 md:pb-6">
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -1056,17 +1369,62 @@ export const StorefrontApp: React.FC = () => {
                   setSearch('');
                   setView('home');
                 }}
-                className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 cursor-pointer"
+                className="p-1.5 rounded-lg bg-white border border-[#14181F]/10 hover:bg-slate-50 cursor-pointer"
               >
-                <ArrowLeft className="w-4 h-4" />
+                <ArrowLeft className="w-4 h-4" strokeWidth={1.5} />
               </button>
-              <h2 className="text-sm font-black text-[#111827]">
-                Showing results for "{search}" ({searchResults.length})
+              <h2 className="text-sm font-semibold text-[#14181F]">
+                {search.trim()
+                  ? `Results for "${search}" (${searchResults.length})`
+                  : 'Search groceries & essentials'}
               </h2>
             </div>
-            {searchResults.length === 0 ? (
-              <div className="p-12 text-center bg-slate-50 rounded-2xl text-xs font-bold text-slate-500">
-                No matching products found.
+
+            {!search.trim() ? (
+              <div className="space-y-6">
+                {recentSearches.length > 0 && (
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-xs font-semibold text-[#14181F]/70">Recent searches</h3>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRecentSearches([]);
+                          try {
+                            localStorage.removeItem('webrajya_recent_searches_v1');
+                          } catch {}
+                        }}
+                        className="text-xs font-medium text-[#0C831F] cursor-pointer"
+                      >
+                        clear
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {recentSearches.map((term) => (
+                        <button
+                          key={term}
+                          type="button"
+                          onClick={() => setSearch(term)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-[#14181F]/10 text-xs font-medium text-[#14181F]/80 hover:border-[#0C831F]/40 cursor-pointer"
+                        >
+                          <Search className="w-3 h-3 text-[#14181F]/40" strokeWidth={1.5} />
+                          <span>{term}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-3">
+                  <h3 className="text-sm font-semibold text-[#14181F]">Top picks for you</h3>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-3">
+                    {products.filter((p) => p.stockQty > 0).slice(0, 12).map(renderProductCard)}
+                  </div>
+                </div>
+              </div>
+            ) : searchResults.length === 0 ? (
+              <div className="p-12 text-center bg-white border border-[#14181F]/8 rounded-2xl text-xs font-medium text-[#14181F]/60">
+                No matching products found for "{search}"
               </div>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-3">
@@ -1214,43 +1572,105 @@ export const StorefrontApp: React.FC = () => {
                   </div>
                   <div className="p-3.5 rounded-xl bg-[#EBFFEF] border border-[#0C831F]/30 flex items-center justify-between">
                     <div>
-                      <div className="text-sm font-black text-[#0C831F]">Cash on Delivery (COD)</div>
+                      <div className="text-sm font-semibold text-[#0C831F]">Cash on Delivery (COD)</div>
                       <div className="text-xs text-slate-700">
-                        Pay {formatMoney(cartDetails.grandTotal)} in cash when your order arrives.
+                        Pay {formatMoney(cartDetails.grandTotal)} in cash when your order arrives
                       </div>
                     </div>
-                    <ShieldCheck className="w-6 h-6 text-[#0C831F]" />
+                    <ShieldCheck className="w-6 h-6 text-[#0C831F]" strokeWidth={1.5} />
                   </div>
-                  <input
-                    type="text"
-                    value={customerNotes}
-                    onChange={(e) => setCustomerNotes(e.target.value)}
-                    placeholder="Delivery instructions (optional)"
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200"
-                  />
+                  <div className="space-y-2">
+                    <div className="text-xs font-medium text-slate-600">Delivery instructions</div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {["Don't ring the bell", 'Leave at gate', 'Call on arrival'].map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() =>
+                            setCustomerNotes((prev) => (prev === preset ? '' : preset))
+                          }
+                          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium border cursor-pointer ${
+                            customerNotes === preset
+                              ? 'bg-[#EBFFEF] border-[#0C831F] text-[#0C831F]'
+                              : 'bg-[#FAF9F6] border-slate-200 text-slate-600'
+                          }`}
+                        >
+                          {preset}
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      type="text"
+                      value={customerNotes}
+                      onChange={(e) => setCustomerNotes(e.target.value)}
+                      placeholder="Custom delivery note (optional)"
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200"
+                    />
+                  </div>
                 </div>
+
+                {/* You might also like */}
+                {products.filter((p) => p.stockQty > 0 && !cartQtyMap.has(p.id)).length > 0 && (
+                  <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+                    <h3 className="text-sm font-semibold text-[#14181F]">You might also like</h3>
+                    <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
+                      {products
+                        .filter((p) => p.stockQty > 0 && !cartQtyMap.has(p.id))
+                        .slice(0, 6)
+                        .map((item) => (
+                          <div
+                            key={item.id}
+                            className="w-32 shrink-0 rounded-xl border border-[#14181F]/8 p-2.5 flex flex-col justify-between gap-2 bg-[#FAF9F6]"
+                          >
+                            <div className="h-16 flex items-center justify-center">
+                              {item.imageUrl ? (
+                                <img src={item.imageUrl} alt={item.name} className="max-h-full max-w-full object-contain" />
+                              ) : (
+                                <Package className="w-6 h-6 text-slate-300" strokeWidth={1.5} />
+                              )}
+                            </div>
+                            <div className="text-[11px] font-medium text-[#14181F] line-clamp-2 leading-tight">
+                              {item.name}
+                            </div>
+                            <div className="flex items-center justify-between gap-1">
+                              <span className="text-xs font-semibold tabular-nums">
+                                {formatMoney(getEffectivePrice(item))}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => addToCart(item.id, 1, item.stockQty)}
+                                className="px-2 py-1 rounded-md border border-[#0C831F]/40 bg-white text-[#0C831F] text-[10px] font-medium cursor-pointer"
+                              >
+                                Add
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
-              <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
-                <h3 className="text-base font-black">Bill Details</h3>
-                <div className="space-y-1.5 text-xs text-slate-600">
+              <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 space-y-3 mb-28 md:mb-0">
+                <h3 className="text-base font-semibold">Bill Details</h3>
+                <div className="space-y-1.5 text-xs text-slate-600 tabular-nums">
                   <div className="flex justify-between">
                     <span>Items total</span>
-                    <span className="font-bold text-slate-900">{formatMoney(cartDetails.itemsTotal)}</span>
+                    <span className="font-medium text-slate-900">{formatMoney(cartDetails.itemsTotal)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Delivery charge</span>
-                    <span className="font-bold text-[#0C831F]">
+                    <span className="font-medium text-[#0C831F]">
                       {cartDetails.deliveryCharge === 0 ? 'FREE' : formatMoney(cartDetails.deliveryCharge)}
                     </span>
                   </div>
                   {cartDetails.handlingCharge > 0 && (
                     <div className="flex justify-between">
                       <span>Handling charge</span>
-                      <span className="font-bold text-slate-900">{formatMoney(cartDetails.handlingCharge)}</span>
+                      <span className="font-medium text-slate-900">{formatMoney(cartDetails.handlingCharge)}</span>
                     </div>
                   )}
-                  <div className="flex justify-between text-base font-black text-[#111827] pt-2 border-t border-slate-100">
+                  <div className="flex justify-between text-base font-semibold text-[#111827] pt-2 border-t border-slate-100">
                     <span>Grand total</span>
                     <span>{formatMoney(cartDetails.grandTotal)}</span>
                   </div>
@@ -1258,10 +1678,45 @@ export const StorefrontApp: React.FC = () => {
                 <button
                   type="submit"
                   disabled={placingOrder || cartDetails.items.length === 0}
-                  className="w-full py-3 rounded-xl bg-[#0C831F] hover:bg-[#0a6d19] text-white text-sm font-black cursor-pointer disabled:opacity-50"
+                  className="hidden md:block w-full py-3 rounded-xl bg-[#0C831F] hover:bg-[#0a6d19] text-white text-sm font-semibold cursor-pointer disabled:opacity-50"
                 >
                   {placingOrder ? 'Placing COD Order...' : `Place COD Order • ${formatMoney(cartDetails.grandTotal)}`}
                 </button>
+              </div>
+
+              {/* MOBILE STICKY CHECKOUT BAR */}
+              <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-[#14181F]/10 shadow-lg px-4 py-3 space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-[#14181F]/70 truncate pr-2">
+                    Delivering to{' '}
+                    <strong className="text-[#14181F]">
+                      {selectedAddressId !== 'new'
+                        ? addresses.find((a) => a.id === selectedAddressId)?.label || 'Home'
+                        : newAddress.addressLine1 || 'New Address'}
+                    </strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                    className="text-[#0C831F] font-medium shrink-0 cursor-pointer"
+                  >
+                    Change
+                  </button>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="text-xs">
+                    <div className="text-[#14181F]/55">Payment</div>
+                    <div className="font-semibold text-[#14181F]">Cash on Delivery</div>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={placingOrder || cartDetails.items.length === 0}
+                    className="flex-1 py-3 px-4 rounded-xl bg-[#0C831F] text-white text-xs font-semibold flex items-center justify-between cursor-pointer disabled:opacity-50 tabular-nums"
+                  >
+                    <span>{formatMoney(cartDetails.grandTotal)} TOTAL</span>
+                    <span>{placingOrder ? 'Placing...' : 'Place Order →'}</span>
+                  </button>
+                </div>
               </div>
             </form>
           </div>
@@ -1789,10 +2244,35 @@ export const StorefrontApp: React.FC = () => {
                                   );
                                 })}
                                 {order.items.length > 5 && (
-                                  <div className="w-14 h-14 rounded-xl border border-slate-100 bg-slate-50 flex items-center justify-center text-xs font-black text-slate-500 shrink-0">
+                                  <div className="w-14 h-14 rounded-xl border border-slate-100 bg-slate-50 flex items-center justify-center text-xs font-semibold text-slate-500 shrink-0">
                                     +{order.items.length - 5}
                                   </div>
                                 )}
+                              </div>
+                              <div className="pt-2 border-t border-slate-100 flex justify-end">
+                                <span
+                                  role="button"
+                                  tabIndex={0}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    const count = reorderItems(
+                                      order.items.map((i) => ({
+                                        productId: i.productId,
+                                        qty: i.qty,
+                                        maxStock: productMap.get(i.productId)?.stockQty,
+                                      }))
+                                    );
+                                    if (count > 0) {
+                                      showToast(`Added ${count} item(s) to cart`);
+                                      setIsCartOpen(true);
+                                    } else {
+                                      showToast('Items from this order are currently out of stock', 'error');
+                                    }
+                                  }}
+                                  className="px-3 py-1 rounded-lg bg-[#EBFFEF] text-[#0C831F] text-xs font-medium hover:bg-[#0C831F] hover:text-white transition-colors cursor-pointer"
+                                >
+                                  Reorder
+                                </span>
                               </div>
                             </button>
                           );
@@ -1806,6 +2286,65 @@ export const StorefrontApp: React.FC = () => {
           );
         })()}
       </main>
+
+      {/* FLOATING MOBILE CART PILL + BOTTOM NAVIGATION (< 768px) */}
+      {view !== 'checkout' && (
+        <div className="md:hidden fixed bottom-3 left-3 right-3 z-40 space-y-2 pointer-events-none">
+          {cartDetails.totalItems > 0 && (
+            <button
+              type="button"
+              onClick={() => setIsCartOpen(true)}
+              className="pointer-events-auto w-full px-4 py-2.5 rounded-xl bg-[#0C831F] text-white shadow-lg flex items-center justify-between cursor-pointer tabular-nums"
+            >
+              <div className="flex items-center gap-2 text-xs font-medium">
+                <ShoppingCart className="w-4 h-4" strokeWidth={1.5} />
+                <span>
+                  {cartDetails.totalItems} item{cartDetails.totalItems > 1 ? 's' : ''} •{' '}
+                  {formatMoney(cartDetails.grandTotal)}
+                </span>
+              </div>
+              <span className="text-xs font-semibold flex items-center gap-1">
+                View Cart <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} />
+              </span>
+            </button>
+          )}
+
+          <nav className="pointer-events-auto bg-white/95 backdrop-blur-md border border-[#14181F]/10 rounded-2xl shadow-lg px-2 py-1.5 grid grid-cols-3 gap-1">
+            <button
+              type="button"
+              onClick={() => setView('home')}
+              className={`py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-[11px] font-medium cursor-pointer ${
+                view === 'home' ? 'bg-[#EBFFEF] text-[#0C831F]' : 'text-[#14181F]/65'
+              }`}
+            >
+              <Home className="w-4 h-4" strokeWidth={1.5} />
+              <span>Home</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setView('order_again')}
+              className={`py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-[11px] font-medium cursor-pointer ${
+                view === 'order_again' ? 'bg-[#EBFFEF] text-[#0C831F]' : 'text-[#14181F]/65'
+              }`}
+            >
+              <RotateCcw className="w-4 h-4" strokeWidth={1.5} />
+              <span>Order Again</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setView('categories_tab')}
+              className={`py-1.5 rounded-xl flex flex-col items-center gap-0.5 text-[11px] font-medium cursor-pointer ${
+                view === 'categories_tab' || view === 'category'
+                  ? 'bg-[#EBFFEF] text-[#0C831F]'
+                  : 'text-[#14181F]/65'
+              }`}
+            >
+              <LayoutGrid className="w-4 h-4" strokeWidth={1.5} />
+              <span>Categories</span>
+            </button>
+          </nav>
+        </div>
+      )}
 
       {/* BLINKIT FOOTER */}
       <footer className="border-t border-slate-200 bg-white mt-12">
@@ -2022,10 +2561,10 @@ export const StorefrontApp: React.FC = () => {
         </div>
       )}
 
-      {/* LOCATION PICKER MODAL */}
+      {/* LOCATION PICKER MODAL / BOTTOM SHEET */}
       {isLocationOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-start justify-center p-4 pt-20">
-          <div className="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end md:items-start justify-center md:p-4 md:pt-20">
+          <div className="bg-white rounded-t-3xl md:rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-black text-[#111827]">Change Location</h3>
               <button
@@ -2136,12 +2675,19 @@ export const StorefrontApp: React.FC = () => {
                       setSelectedAddressId(addr.id);
                       setIsLocationOpen(false);
                     }}
-                    className="w-full text-left p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs cursor-pointer"
+                    className="w-full text-left p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs cursor-pointer flex items-start justify-between gap-2"
                   >
-                    <div className="font-bold text-slate-800">{addr.label || 'Home'}</div>
-                    <div className="text-slate-500">
-                      {addr.addressLine1}, {addr.city} - {addr.pincode}
+                    <div>
+                      <div className="font-semibold text-slate-800">{addr.label || 'Home'}</div>
+                      <div className="text-slate-500">
+                        {addr.addressLine1}, {addr.city} - {addr.pincode}
+                      </div>
                     </div>
+                    {selectedAddressId === addr.id && (
+                      <span className="px-2 py-0.5 rounded-md bg-[#EBFFEF] text-[#0C831F] text-[10px] font-medium shrink-0">
+                        You're here
+                      </span>
+                    )}
                   </button>
                 ))}
               </div>
@@ -2150,43 +2696,105 @@ export const StorefrontApp: React.FC = () => {
         </div>
       )}
 
-      {/* PRODUCT DETAIL MODAL */}
+      {/* PRODUCT DETAIL MODAL / MOBILE SHEET */}
       {selectedProduct && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 relative">
-            <button
-              type="button"
-              onClick={() => setSelectedProduct(null)}
-              className="absolute top-4 right-4 p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-            <div className="text-[11px] font-bold text-[#0C831F] uppercase">{selectedProduct.category}</div>
-            <h3 className="text-xl font-black text-[#111827]">{selectedProduct.name}</h3>
-            {selectedProduct.description && (
-              <p className="text-xs text-slate-600 leading-relaxed">{selectedProduct.description}</p>
-            )}
-            <div className="flex items-baseline gap-3">
-              <span className="text-2xl font-black text-[#111827]">
-                {formatMoney(getEffectivePrice(selectedProduct))}
-              </span>
-              {selectedProduct.mrp > getEffectivePrice(selectedProduct) && (
-                <span className="text-sm text-slate-400 line-through">{formatMoney(selectedProduct.mrp)}</span>
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end md:items-center justify-center md:p-4">
+          <div className="bg-white rounded-t-3xl md:rounded-2xl max-w-lg w-full shadow-2xl relative max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="overflow-y-auto p-5 sm:p-6 space-y-4 flex-1">
+              <button
+                type="button"
+                onClick={() => setSelectedProduct(null)}
+                className="absolute top-4 right-4 z-10 p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 cursor-pointer"
+              >
+                <X className="w-4 h-4" strokeWidth={1.5} />
+              </button>
+
+              <div className="h-48 w-full rounded-xl bg-[#FAF9F6] flex items-center justify-center p-4">
+                {selectedProduct.imageUrl ? (
+                  <img
+                    src={selectedProduct.imageUrl}
+                    alt={selectedProduct.name}
+                    className="max-h-full max-w-full object-contain"
+                  />
+                ) : (
+                  <Package className="w-12 h-12 text-slate-300" strokeWidth={1.5} />
+                )}
+              </div>
+
+              <div>
+                <div className="text-xs font-medium text-[#0C831F]">
+                  {formatCategoryLabel(selectedProduct.category)}
+                </div>
+                <h3 className="text-lg font-semibold text-[#14181F] mt-0.5">{selectedProduct.name}</h3>
+                {selectedProduct.description && (
+                  <p className="text-xs text-slate-600 leading-relaxed mt-1.5">{selectedProduct.description}</p>
+                )}
+              </div>
+
+              {products.filter((p) => p.category === selectedProduct.category && p.id !== selectedProduct.id).length >
+                0 && (
+                <div className="pt-3 border-t border-slate-100 space-y-2.5">
+                  <div className="text-xs font-semibold text-[#14181F]">Similar products</div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {products
+                      .filter((p) => p.category === selectedProduct.category && p.id !== selectedProduct.id)
+                      .slice(0, 3)
+                      .map((sim) => (
+                        <button
+                          key={sim.id}
+                          type="button"
+                          onClick={() => setSelectedProduct(sim)}
+                          className="rounded-xl border border-slate-200 p-2 text-left space-y-1 hover:border-[#0C831F]/40 cursor-pointer"
+                        >
+                          <div className="h-14 flex items-center justify-center bg-[#FAF9F6] rounded-lg p-1">
+                            {sim.imageUrl ? (
+                              <img src={sim.imageUrl} alt={sim.name} className="max-h-full max-w-full object-contain" />
+                            ) : (
+                              <Package className="w-5 h-5 text-slate-300" strokeWidth={1.5} />
+                            )}
+                          </div>
+                          <div className="text-[11px] font-medium text-[#14181F] line-clamp-2 leading-tight">
+                            {sim.name}
+                          </div>
+                          <div className="text-xs font-semibold text-[#0C831F] tabular-nums">
+                            {formatMoney(getEffectivePrice(sim))}
+                          </div>
+                        </button>
+                      ))}
+                  </div>
+                </div>
               )}
-              <span className="text-xs text-slate-500">{selectedProduct.packInfo || selectedProduct.unit}</span>
             </div>
-            <button
-              type="button"
-              disabled={selectedProduct.stockQty <= 0}
-              onClick={() => {
-                addToCart(selectedProduct.id, 1, selectedProduct.stockQty);
-                setSelectedProduct(null);
-                showToast(`Added ${selectedProduct.name} to cart`);
-              }}
-              className="w-full py-3 rounded-xl bg-[#0C831F] text-white text-sm font-black cursor-pointer disabled:bg-slate-200 disabled:text-slate-400"
-            >
-              {selectedProduct.stockQty > 0 ? 'ADD TO CART (CASH ON DELIVERY)' : 'OUT OF STOCK'}
-            </button>
+
+            <div className="border-t border-slate-100 p-4 bg-white flex items-center justify-between gap-4 shrink-0">
+              <div className="tabular-nums">
+                <div className="text-xs text-slate-500">
+                  {selectedProduct.packInfo || `1 ${selectedProduct.unit}`}
+                </div>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-lg font-semibold text-[#14181F]">
+                    {formatMoney(getEffectivePrice(selectedProduct))}
+                  </span>
+                  {selectedProduct.mrp > getEffectivePrice(selectedProduct) && (
+                    <span className="text-xs text-slate-400 line-through">
+                      {formatMoney(selectedProduct.mrp)}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={selectedProduct.stockQty <= 0}
+                onClick={() => {
+                  addToCart(selectedProduct.id, 1, selectedProduct.stockQty);
+                  setSelectedProduct(null);
+                  showToast(`Added ${selectedProduct.name} to cart`);
+                }}
+                className="px-6 py-2.5 rounded-xl bg-[#0C831F] text-white text-xs font-semibold cursor-pointer disabled:bg-slate-200 disabled:text-slate-400"
+              >
+                {selectedProduct.stockQty > 0 ? 'Add to cart' : 'Out of stock'}
+              </button>
+            </div>
           </div>
         </div>
       )}

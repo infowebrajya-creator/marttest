@@ -87,6 +87,7 @@ interface StorefrontState {
   deleteAddress: (id: string) => Promise<void>;
 
   addToCart: (productId: string, qty?: number, maxStock?: number) => void;
+  reorderItems: (items: { productId: string; qty: number; maxStock?: number }[]) => number;
   updateCartQty: (productId: string, qty: number, maxStock?: number) => void;
   removeFromCart: (productId: string) => void;
   clearCart: () => void;
@@ -362,6 +363,32 @@ export const useStorefrontStore = create<StorefrontState>((set, get) => ({
     }
     persistCart(next);
     set({ cart: next });
+  },
+
+  reorderItems: (itemsToAdd) => {
+    const next = [...get().cart];
+    let addedCount = 0;
+    for (const item of itemsToAdd) {
+      if (item.maxStock !== undefined && item.maxStock <= 0) continue;
+      const idx = next.findIndex((i) => i.productId === item.productId);
+      if (idx >= 0) {
+        const target = next[idx].qty + item.qty;
+        next[idx] = {
+          productId: item.productId,
+          qty: item.maxStock !== undefined ? Math.min(target, item.maxStock) : target,
+        };
+        addedCount += 1;
+      } else {
+        next.push({
+          productId: item.productId,
+          qty: item.maxStock !== undefined ? Math.min(item.qty, item.maxStock) : item.qty,
+        });
+        addedCount += 1;
+      }
+    }
+    persistCart(next);
+    set({ cart: next });
+    return addedCount;
   },
 
   updateCartQty: (productId, qty, maxStock) => {
