@@ -93,6 +93,12 @@ interface OnlineOrderState {
     reason?: string;
     invoiceId?: string;
   }) => Promise<{ success: boolean; error?: string; order?: OnlineOrder }>;
+  assignOrderStaff: (params: {
+    orderId: string;
+    role: 'picker' | 'delivery_partner';
+    staffId: string | null;
+    staffName: string | null;
+  }) => Promise<{ success: boolean; error?: string }>;
 }
 
 export const useOnlineOrderStore = create<OnlineOrderState>((set, get) => ({
@@ -155,5 +161,18 @@ export const useOnlineOrderStore = create<OnlineOrderState>((set, get) => ({
     } catch (err: any) {
       return { success: false, error: err?.message || 'Order status update failed' };
     }
+  },
+
+  assignOrderStaff: async ({ orderId, role, staffId, staffName }) => {
+    const client = getSupabaseClient();
+    if (!client) return { success: false, error: 'Supabase not configured' };
+    const patch =
+      role === 'picker'
+        ? { picker_id: staffId, picker_name: staffName, updated_at: new Date().toISOString() }
+        : { delivery_partner_id: staffId, delivery_partner_name: staffName, updated_at: new Date().toISOString() };
+    const { error } = await client.from('online_orders').update(patch).eq('id', orderId);
+    if (error) return { success: false, error: error.message };
+    await get().loadOrders();
+    return { success: true };
   },
 }));

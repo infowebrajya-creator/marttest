@@ -306,8 +306,8 @@ export const StaffRolesPanel: React.FC<StaffRolesPanelProps> = ({ onToast }) => 
                 <option value="manager">Manager</option>
                 <option value="salesperson">Salesperson</option>
                 <option value="cashier">Cashier</option>
-                <option value="picker">Blinkit Picker (Packer)</option>
-                <option value="delivery_partner">Blinkit Delivery Partner</option>
+                <option value="picker">Packer (E-Commerce Packing App)</option>
+                <option value="delivery_partner">Delivery Partner (Delivery Agent App)</option>
               </select>
             </div>
             <div>
@@ -322,36 +322,24 @@ export const StaffRolesPanel: React.FC<StaffRolesPanelProps> = ({ onToast }) => 
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-            <div className="p-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl space-y-2">
-              <div className="text-xs font-extrabold uppercase text-[#172B4D]">Page Access</div>
-              {PAGE_PERMISSION_LABELS.map((item) => (
-                <label key={item.key} className="flex items-center justify-between text-xs cursor-pointer py-0.5">
-                  <span className="font-semibold text-[#334155]">{item.label}</span>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(permissions[item.key])}
-                    onChange={() => togglePermission(item.key)}
-                    className="w-4 h-4 rounded border-[#CBD5E1] text-[#2563EB] cursor-pointer"
-                  />
-                </label>
-              ))}
-            </div>
-
-            <div className="p-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl space-y-2">
-              <div className="text-xs font-extrabold uppercase text-[#172B4D]">Action Permissions</div>
-              {ACTION_PERMISSION_LABELS.map((item) => (
-                <label key={item.key} className="flex items-center justify-between text-xs cursor-pointer py-0.5">
-                  <span className="font-semibold text-[#334155]">{item.label}</span>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(permissions[item.key])}
-                    onChange={() => togglePermission(item.key)}
-                    className="w-4 h-4 rounded border-[#CBD5E1] text-[#2563EB] cursor-pointer"
-                  />
-                </label>
-              ))}
-              <label className="flex items-center justify-between text-xs cursor-pointer pt-2 border-t border-[#E2E8F0]">
+          {role === 'picker' || role === 'delivery_partner' ? (
+            <div className="p-4 bg-gradient-to-r from-teal-50 to-indigo-50 border border-teal-200 rounded-xl space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-extrabold uppercase text-[#10213F]">
+                    {role === 'picker' ? 'Dedicated Packer App Access' : 'Dedicated Delivery Partner App Access'}
+                  </div>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    {role === 'picker'
+                      ? 'This user logs straight into the standalone Packer Station (view accepted orders, scan/verify barcodes, mark Ready for Delivery Partner). All POS billing, reports, and settings are hidden.'
+                      : 'This user logs straight into the standalone Delivery Agent App (pick up packed parcels, call/navigate to customer, collect COD, mark Delivered). All POS billing, reports, and settings are hidden.'}
+                  </p>
+                </div>
+                <span className="px-2.5 py-1 rounded-full bg-white border border-teal-300 text-[11px] font-bold text-teal-800">
+                  Standalone App Only
+                </span>
+              </div>
+              <label className="flex items-center justify-between text-xs cursor-pointer pt-2 border-t border-teal-200/70">
                 <span className="font-extrabold text-[#172B4D]">Account Active</span>
                 <input
                   type="checkbox"
@@ -361,7 +349,48 @@ export const StaffRolesPanel: React.FC<StaffRolesPanelProps> = ({ onToast }) => 
                 />
               </label>
             </div>
-          </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+              <div className="p-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl space-y-2">
+                <div className="text-xs font-extrabold uppercase text-[#172B4D]">Page Access</div>
+                {PAGE_PERMISSION_LABELS.map((item) => (
+                  <label key={item.key} className="flex items-center justify-between text-xs cursor-pointer py-0.5">
+                    <span className="font-semibold text-[#334155]">{item.label}</span>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(permissions[item.key])}
+                      onChange={() => togglePermission(item.key)}
+                      className="w-4 h-4 rounded border-[#CBD5E1] text-[#2563EB] cursor-pointer"
+                    />
+                  </label>
+                ))}
+              </div>
+
+              <div className="p-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl space-y-2">
+                <div className="text-xs font-extrabold uppercase text-[#172B4D]">Action Permissions</div>
+                {ACTION_PERMISSION_LABELS.map((item) => (
+                  <label key={item.key} className="flex items-center justify-between text-xs cursor-pointer py-0.5">
+                    <span className="font-semibold text-[#334155]">{item.label}</span>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(permissions[item.key])}
+                      onChange={() => togglePermission(item.key)}
+                      className="w-4 h-4 rounded border-[#CBD5E1] text-[#2563EB] cursor-pointer"
+                    />
+                  </label>
+                ))}
+                <label className="flex items-center justify-between text-xs cursor-pointer pt-2 border-t border-[#E2E8F0]">
+                  <span className="font-extrabold text-[#172B4D]">Account Active</span>
+                  <input
+                    type="checkbox"
+                    checked={isActive}
+                    onChange={(e) => setIsActive(e.target.checked)}
+                    className="w-4 h-4 rounded border-[#CBD5E1] text-[#15803D] cursor-pointer"
+                  />
+                </label>
+              </div>
+            </div>
+          )}
 
           <div className="flex justify-end gap-2 pt-2 border-t border-[#E2E8F0]">
             <button

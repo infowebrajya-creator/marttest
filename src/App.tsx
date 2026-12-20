@@ -595,6 +595,44 @@ export function App() {
     );
   }
 
+  const addStandaloneToast = (
+    type: 'success' | 'error' | 'info' | 'warning',
+    title: string,
+    description?: string
+  ) => {
+    const id = 'toast_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
+    setToasts((prev) => [...prev.slice(-2), { id, type, title, description }]);
+  };
+
+  // Dedicated standalone apps for Packer (picker) and Delivery Partner (delivery_partner)
+  if (user?.role === 'picker') {
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-[#F4F6FB] flex items-center justify-center font-bold text-[#10213F]">Loading Packer Station...</div>}>
+        <PickerPortalSection
+          standalone
+          onToast={addStandaloneToast}
+          realtimeStatus={realtimeStatus}
+          onLogout={() => useAuthStore.getState().logout()}
+        />
+        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+      </Suspense>
+    );
+  }
+
+  if (user?.role === 'delivery_partner') {
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-[#F4F6FB] flex items-center justify-center font-bold text-[#10213F]">Loading Delivery Partner App...</div>}>
+        <DeliveryPartnerPortalSection
+          standalone
+          onToast={addStandaloneToast}
+          realtimeStatus={realtimeStatus}
+          onLogout={() => useAuthStore.getState().logout()}
+        />
+        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+      </Suspense>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#F3F6FC] text-[#15294D] flex flex-col antialiased">
       {/* Unified Single-Row Application Header (#10213F with Gold Bottom Border) */}

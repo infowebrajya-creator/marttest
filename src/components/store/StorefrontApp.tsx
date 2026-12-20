@@ -48,6 +48,14 @@ import type {
   UnitType,
 } from '../../types';
 
+function formatCategoryLabel(name: string): string {
+  const cleaned = name.trim();
+  if (!cleaned || cleaned.toUpperCase() === 'UNCATEGORIZED') return 'Everyday Essentials';
+  return cleaned
+    .toLowerCase()
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 function formatMoney(n: number) {
   return `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 }
@@ -495,57 +503,55 @@ export const StorefrontApp: React.FC = () => {
     return (
       <div
         key={product.id}
-        className="relative bg-white rounded-xl border border-slate-200/90 hover:border-slate-300 p-3 flex flex-col justify-between transition-all shadow-2xs"
+        className="relative bg-white rounded-xl border border-[#14181F]/8 hover:border-[#14181F]/20 p-3 flex flex-col justify-between transition-[border-color,box-shadow] duration-150"
       >
         {discountPct > 0 && (
-          <div className="absolute top-0 left-2.5 z-10 bg-[#2563EB] text-white text-[9px] font-black px-1.5 py-1 rounded-b-md leading-tight text-center shadow-xs">
-            {discountPct}%
-            <br />
-            OFF
+          <div className="absolute top-2.5 left-2.5 z-10 bg-[#0C831F] text-white text-[10px] font-medium px-2 py-0.5 rounded-md tabular-nums">
+            {discountPct}% off
           </div>
         )}
 
         <button
           type="button"
           onClick={() => setSelectedProduct(product)}
-          className="h-32 w-full flex items-center justify-center p-2 cursor-pointer relative"
+          className="h-32 w-full flex items-center justify-center p-2 cursor-pointer relative rounded-lg bg-[#FAF9F6]"
         >
           {product.imageUrl ? (
             <img src={product.imageUrl} alt={product.name} className="max-h-full max-w-full object-contain" />
           ) : (
-            <div className="w-20 h-20 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-center text-slate-300">
-              <Package className="w-9 h-9" />
+            <div className="w-16 h-16 rounded-lg bg-white border border-[#14181F]/8 flex items-center justify-center text-[#14181F]/30">
+              <Package className="w-7 h-7" strokeWidth={1.5} />
             </div>
           )}
           {outOfStock && (
-            <span className="absolute inset-0 bg-white/80 flex items-center justify-center text-[11px] font-black text-rose-600 uppercase">
-              Out of Stock
+            <span className="absolute inset-0 bg-white/85 rounded-lg flex items-center justify-center text-[11px] font-medium text-rose-600">
+              Out of stock
             </span>
           )}
         </button>
 
-        <div className="space-y-1.5 mt-1">
-          <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 text-[9px] font-extrabold text-slate-700 uppercase">
-            <Clock className="w-2.5 h-2.5" />
-            15 MINS
+        <div className="space-y-1.5 mt-2.5">
+          <div className="inline-flex items-center gap-1 text-[11px] font-medium text-[#14181F]/55">
+            <Clock className="w-3 h-3" strokeWidth={1.5} />
+            <span>15 min</span>
           </div>
 
           <h3
             onClick={() => setSelectedProduct(product)}
-            className="text-[13px] font-bold text-[#1F2937] leading-snug line-clamp-2 min-h-[36px] cursor-pointer hover:text-[#0C831F]"
+            className="text-[13px] font-medium text-[#14181F] leading-snug line-clamp-2 min-h-[36px] cursor-pointer hover:text-[#0C831F]"
           >
             {product.name}
           </h3>
 
-          <div className="text-[11px] font-medium text-slate-500">
+          <div className="text-[11px] text-[#14181F]/55">
             {product.packInfo ? product.packInfo : `1 ${product.unit}`}
           </div>
 
-          <div className="pt-1 flex items-center justify-between gap-1.5">
-            <div>
-              <div className="text-[13px] font-black text-[#111827]">{formatMoney(price)}</div>
+          <div className="pt-1 flex items-center justify-between gap-2">
+            <div className="tabular-nums">
+              <div className="text-[14px] font-semibold text-[#14181F]">{formatMoney(price)}</div>
               {product.mrp > price && (
-                <div className="text-[11px] text-slate-400 line-through">{formatMoney(product.mrp)}</div>
+                <div className="text-[11px] text-[#14181F]/40 line-through">{formatMoney(product.mrp)}</div>
               )}
             </div>
 
@@ -553,35 +559,35 @@ export const StorefrontApp: React.FC = () => {
               <button
                 type="button"
                 disabled
-                className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-400 text-[11px] font-extrabold cursor-not-allowed"
+                className="px-3 py-1.5 rounded-lg border border-[#14181F]/10 bg-[#FAF9F6] text-[#14181F]/35 text-[11px] font-medium cursor-not-allowed"
               >
-                SOLD
+                Sold out
               </button>
             ) : qtyInCart > 0 ? (
-              <div className="inline-flex items-center rounded-lg bg-[#0C831F] text-white font-black text-xs shadow-xs">
+              <div className="inline-flex items-center rounded-lg bg-[#0C831F] text-white font-medium text-xs">
                 <button
                   type="button"
                   onClick={() => updateCartQty(product.id, qtyInCart - 1, product.stockQty)}
-                  className="px-2 py-1.5 hover:bg-black/15 cursor-pointer"
+                  className="px-2 py-1.5 hover:bg-black/15 rounded-l-lg cursor-pointer"
                 >
-                  <Minus className="w-3 h-3" />
+                  <Minus className="w-3 h-3" strokeWidth={1.75} />
                 </button>
-                <span className="px-1.5 tabular-nums">{qtyInCart}</span>
+                <span className="px-2 tabular-nums">{qtyInCart}</span>
                 <button
                   type="button"
                   onClick={() => updateCartQty(product.id, qtyInCart + 1, product.stockQty)}
-                  className="px-2 py-1.5 hover:bg-black/15 cursor-pointer"
+                  className="px-2 py-1.5 hover:bg-black/15 rounded-r-lg cursor-pointer"
                 >
-                  <Plus className="w-3 h-3" />
+                  <Plus className="w-3 h-3" strokeWidth={1.75} />
                 </button>
               </div>
             ) : (
               <button
                 type="button"
                 onClick={() => addToCart(product.id, 1, product.stockQty)}
-                className="px-4 py-1.5 rounded-lg border border-[#0C831F] bg-[#F7FFF9] hover:bg-[#0C831F] text-[#0C831F] hover:text-white text-[12px] font-extrabold transition-colors cursor-pointer"
+                className="px-3.5 py-1.5 rounded-lg border border-[#0C831F]/40 bg-white hover:bg-[#0C831F] text-[#0C831F] hover:text-white text-xs font-medium transition-colors cursor-pointer"
               >
-                ADD
+                Add
               </button>
             )}
           </div>
@@ -591,21 +597,21 @@ export const StorefrontApp: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-white text-[#1F2937] flex flex-col">
+    <div className="min-h-screen bg-[#FAF9F6] text-[#14181F] flex flex-col">
       {toastMsg && (
-        <div className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-2xl shadow-xl text-xs font-bold text-white flex items-center gap-2 bg-[#111827]">
+        <div className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl shadow-lg text-xs font-medium text-white flex items-center gap-2 bg-[#14181F]">
           {toastMsg.type === 'error' ? (
-            <XCircle className="w-4 h-4 text-rose-400" />
+            <XCircle className="w-4 h-4 text-rose-400" strokeWidth={1.5} />
           ) : (
-            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+            <CheckCircle2 className="w-4 h-4 text-emerald-400" strokeWidth={1.5} />
           )}
           {toastMsg.text}
         </div>
       )}
 
-      {/* BLINKIT STICKY WHITE HEADER */}
-      <header className="sticky top-0 z-40 bg-white border-b border-slate-200/90">
-        <div className="max-w-[1320px] mx-auto px-4 h-[76px] flex items-center justify-between gap-4">
+      {/* STICKY HEADER */}
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-xs border-b border-[#14181F]/8">
+        <div className="max-w-[1320px] mx-auto px-4 md:px-6 h-16 flex items-center justify-between gap-4">
           {/* Brand + Location */}
           <div className="flex items-center gap-5 shrink-0">
             <button
@@ -614,31 +620,32 @@ export const StorefrontApp: React.FC = () => {
                 setView('home');
                 setSearch('');
               }}
-              className="text-left cursor-pointer"
+              className="text-left cursor-pointer flex items-baseline gap-1"
             >
-              <span className="text-2xl font-black tracking-tight text-[#0C831F]">
+              <span className="text-xl font-semibold tracking-tight text-[#0C831F]">
                 {config.storeName.split(' ')[0]}
               </span>
               {config.storeName.split(' ').slice(1).length > 0 && (
-                <span className="text-2xl font-black tracking-tight text-[#F8CB46] ml-0.5">
+                <span className="text-xl font-semibold tracking-tight text-[#14181F]">
                   {config.storeName.split(' ').slice(1).join(' ')}
                 </span>
               )}
             </button>
 
-            <div className="hidden md:block h-10 w-px bg-slate-200" />
+            <div className="hidden md:block h-7 w-px bg-[#14181F]/10" />
 
             <button
               type="button"
               onClick={() => setIsLocationOpen(true)}
               className="hidden sm:flex flex-col text-left cursor-pointer hover:opacity-80 max-w-[230px]"
             >
-              <span className="text-[15px] font-black text-[#111827] leading-tight">
-                {config.deliveryEtaText}
+              <span className="text-[13px] font-semibold text-[#14181F] leading-tight inline-flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#0C831F]" />
+                <span>{config.deliveryEtaText}</span>
               </span>
-              <span className="text-xs text-slate-600 flex items-center gap-1 truncate mt-0.5">
-                <span className="truncate">{locationLabel || `Select Location (${config.defaultCity})`}</span>
-                <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+              <span className="text-xs text-[#14181F]/60 flex items-center gap-1 truncate mt-0.5">
+                <span className="truncate">{locationLabel || `Vasudev Nagar (${config.defaultCity})`}</span>
+                <ChevronDown className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
               </span>
             </button>
           </div>
@@ -661,8 +668,8 @@ export const StorefrontApp: React.FC = () => {
                     setView('home');
                   }
                 }}
-                placeholder='Search "milk", "biscuits", "rice"...'
-                className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-[#F8F8F8] border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0C831F]/20"
+                placeholder="Search groceries, snacks, or staples"
+                className="w-full pl-10 pr-9 py-2 rounded-lg bg-[#FAF9F6] border border-[#14181F]/10 text-sm text-[#14181F] placeholder:text-[#14181F]/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0C831F]/20"
               />
               {search && (
                 <button
@@ -777,10 +784,10 @@ export const StorefrontApp: React.FC = () => {
             <button
               type="button"
               onClick={() => setIsCartOpen(true)}
-              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer tabular-nums ${
                 cartDetails.totalItems > 0
-                  ? 'bg-[#0C831F] hover:bg-[#0a6d19] text-white shadow-sm'
-                  : 'bg-[#E5E7EB] text-slate-600'
+                  ? 'bg-[#0C831F] hover:bg-[#0A6C19] text-white'
+                  : 'bg-[#FAF9F6] border border-[#14181F]/10 text-[#14181F]/70 hover:border-[#14181F]/20'
               }`}
             >
               <ShoppingCart className="w-4 h-4" />
@@ -808,87 +815,83 @@ export const StorefrontApp: React.FC = () => {
       )}
 
       {/* MAIN CONTENT */}
-      <main className="flex-1 max-w-[1320px] w-full mx-auto px-4 py-5">
+      <main className="flex-1 max-w-[1320px] w-full mx-auto px-4 md:px-6 py-6">
         {/* HOME VIEW */}
         {view === 'home' && (
-          <div className="space-y-7">
-            {/* Hero Banner (POS Controlled) */}
+          <div className="space-y-8">
+            {/* Hero Banner */}
             {!currentServiceability.serviceable && (
-              <div className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 text-red-800 text-xs font-bold">
-                  <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+              <div className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 text-rose-800 text-xs font-medium">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" strokeWidth={1.5} />
                   <span>{currentServiceability.reason}</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setIsLocationOpen(true)}
-                  className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-bold hover:bg-red-700 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-medium hover:bg-rose-700 cursor-pointer"
                 >
-                  Change Location
+                  Change location
                 </button>
               </div>
             )}
 
-            <div
-              className="rounded-3xl p-7 md:p-10 text-white flex flex-col md:flex-row items-center justify-between gap-6 shadow-sm overflow-hidden"
-              style={{
-                background: `linear-gradient(120deg, ${config.heroBanner.bgColor} 0%, #15803d 100%)`,
-              }}
-            >
-              <div className="space-y-3 max-w-xl">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-xs font-bold">
-                  <Banknote className="w-3.5 h-3.5" />
-                  100% Cash on Delivery
-                </span>
-                <h1 className="text-2xl md:text-4xl font-black tracking-tight leading-tight">
+            <section className="rounded-2xl bg-[#F2F5EF] border border-[#14181F]/8 overflow-hidden grid grid-cols-1 md:grid-cols-12 items-center">
+              <div className="md:col-span-7 p-6 md:p-10 space-y-4">
+                <div className="inline-flex items-center gap-2 text-xs font-medium text-[#0C831F]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#0C831F]" />
+                  <span>15 min delivery in Vasudev Nagar, Nagpur • Cash on delivery</span>
+                </div>
+                <h1 className="text-2xl md:text-4xl font-semibold tracking-tight leading-[1.15] text-[#14181F]">
                   {config.heroBanner.title}
                 </h1>
-                <p className="text-sm text-white/90">{config.heroBanner.subtitle}</p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedCategory(config.heroBanner.targetCategory || 'All');
-                    setView('category');
-                  }}
-                  className="px-6 py-2.5 rounded-xl bg-white text-[#111827] text-xs font-black hover:bg-slate-100 cursor-pointer shadow-xs"
-                >
-                  {config.heroBanner.ctaText || 'Shop Now'}
-                </button>
+                <p className="text-sm text-[#14181F]/70 max-w-lg leading-relaxed">
+                  {config.heroBanner.subtitle.replace(/\.$/, '')}
+                </p>
+                <div className="pt-1 flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedCategory(config.heroBanner.targetCategory || 'All');
+                      setView('category');
+                    }}
+                    className="px-5 py-2.5 rounded-lg bg-[#0C831F] hover:bg-[#0A6C19] text-white text-xs font-medium transition-colors cursor-pointer"
+                  >
+                    {config.heroBanner.ctaText || 'Shop essentials'}
+                  </button>
+                </div>
               </div>
-              {config.heroBanner.imageUrl && (
+              <div className="md:col-span-5 h-56 md:h-72 p-4 md:p-5">
                 <img
-                  src={config.heroBanner.imageUrl}
-                  alt="Hero"
-                  className="max-h-48 rounded-2xl object-contain"
+                  src={config.heroBanner.imageUrl || '/hero-essentials.jpg'}
+                  alt="Fresh groceries and daily essentials"
+                  className="w-full h-full object-cover rounded-xl border border-[#14181F]/8"
                 />
-              )}
-            </div>
+              </div>
+            </section>
 
-            {/* Promo Cards Row (POS Controlled) */}
+            {/* Quick Aisles Row (POS Controlled) */}
             {config.promoCards.length > 0 && (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {config.promoCards.map((card) => (
                   <div
                     key={card.id}
-                    className="rounded-2xl p-5 text-white flex flex-col justify-between gap-4 shadow-xs"
-                    style={{ backgroundColor: card.bgColor }}
+                    className="rounded-xl bg-white border border-[#14181F]/8 hover:border-[#14181F]/20 p-5 flex items-center justify-between gap-4 transition-colors"
                   >
-                    <div>
-                      <h3 className="text-lg font-black leading-snug">{card.title}</h3>
-                      <p className="text-xs text-white/90 mt-1">{card.subtitle}</p>
+                    <div className="space-y-1">
+                      <h3 className="text-sm font-semibold text-[#14181F]">{card.title}</h3>
+                      <p className="text-xs text-[#14181F]/60 leading-relaxed">{card.subtitle}</p>
                     </div>
-                    <div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedCategory(card.targetCategory || 'All');
-                          setView('category');
-                        }}
-                        className="px-4 py-1.5 rounded-lg bg-[#1F2937] hover:bg-black text-white text-xs font-bold cursor-pointer"
-                      >
-                        {card.ctaText || 'Order Now'}
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedCategory(card.targetCategory || 'All');
+                        setView('category');
+                      }}
+                      className="px-3.5 py-2 rounded-lg bg-[#FAF9F6] hover:bg-[#0C831F] text-[#14181F] hover:text-white border border-[#14181F]/10 text-xs font-medium shrink-0 transition-colors cursor-pointer"
+                    >
+                      {card.ctaText || 'Browse'}
+                    </button>
                   </div>
                 ))}
               </div>
@@ -896,18 +899,18 @@ export const StorefrontApp: React.FC = () => {
 
             {/* Category Tile Grid */}
             {categories.length > 0 && (
-              <section className="space-y-3">
+              <section className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-black text-[#111827]">Shop by Category</h2>
+                  <h2 className="text-lg font-semibold text-[#14181F]">Shop by category</h2>
                   <button
                     type="button"
                     onClick={() => {
                       setSelectedCategory('All');
                       setView('category');
                     }}
-                    className="text-xs font-bold text-[#0C831F] hover:underline cursor-pointer"
+                    className="text-xs font-medium text-[#0C831F] hover:underline cursor-pointer"
                   >
-                    see all
+                    View all
                   </button>
                 </div>
                 <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-8 lg:grid-cols-10 gap-3">
@@ -921,15 +924,15 @@ export const StorefrontApp: React.FC = () => {
                       }}
                       className="flex flex-col items-center text-center group cursor-pointer"
                     >
-                      <div className="w-full aspect-square rounded-2xl bg-[#F3F6FA] border border-slate-100 group-hover:border-[#0C831F]/40 flex items-center justify-center p-2.5 overflow-hidden transition-colors">
+                      <div className="w-full aspect-square rounded-xl bg-white border border-[#14181F]/8 group-hover:border-[#0C831F]/40 flex items-center justify-center p-2.5 overflow-hidden transition-colors">
                         {cat.sampleImage ? (
-                          <img src={cat.sampleImage} alt={cat.name} className="max-h-full max-w-full object-contain" />
+                          <img src={cat.sampleImage} alt={formatCategoryLabel(cat.name)} className="max-h-full max-w-full object-contain" />
                         ) : (
-                          <Package className="w-8 h-8 text-slate-400 group-hover:text-[#0C831F]" />
+                          <Package className="w-6 h-6 text-[#14181F]/35 group-hover:text-[#0C831F]" strokeWidth={1.5} />
                         )}
                       </div>
-                      <span className="text-[11px] font-bold text-slate-700 mt-1.5 line-clamp-2 leading-tight">
-                        {cat.name}
+                      <span className="text-xs font-medium text-[#14181F]/80 mt-2 line-clamp-2 leading-tight">
+                        {formatCategoryLabel(cat.name)}
                       </span>
                     </button>
                   ))}
@@ -941,31 +944,30 @@ export const StorefrontApp: React.FC = () => {
             {loadingProducts ? (
               <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3">
                 {Array.from({ length: 6 }).map((_, i) => (
-                  <div key={i} className="h-60 rounded-xl bg-slate-100 animate-pulse" />
+                  <div key={i} className="h-60 rounded-xl bg-[#14181F]/5" />
                 ))}
               </div>
             ) : products.length === 0 ? (
-              <div className="bg-[#F8FAFC] border border-slate-200 rounded-3xl p-12 text-center space-y-2">
-                <Package className="w-10 h-10 text-slate-300 mx-auto" />
-                <h3 className="text-sm font-black text-slate-700">No products published to storefront yet</h3>
-                <p className="text-xs text-slate-500">
-                  Go to <strong>POS → Online Store → Selected Products</strong> and toggle <strong>ON</strong> for the
-                  products you want to sell online.
+              <div className="bg-white border border-[#14181F]/8 rounded-2xl p-12 text-center space-y-2">
+                <Package className="w-8 h-8 text-[#14181F]/30 mx-auto" strokeWidth={1.5} />
+                <h3 className="text-sm font-semibold text-[#14181F]">No products published to storefront yet</h3>
+                <p className="text-xs text-[#14181F]/60">
+                  Go to POS → Online Store → Selected Products and toggle ON for the products you want to sell online.
                 </p>
               </div>
             ) : (
-              <section className="space-y-3">
+              <section className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-black text-[#111827]">Featured &amp; Available Products</h2>
+                  <h2 className="text-lg font-semibold text-[#14181F]">Featured &amp; available products</h2>
                   <button
                     type="button"
                     onClick={() => {
                       setSelectedCategory('All');
                       setView('category');
                     }}
-                    className="text-xs font-bold text-[#0C831F] hover:underline cursor-pointer"
+                    className="text-xs font-medium text-[#0C831F] hover:underline tabular-nums cursor-pointer"
                   >
-                    see all ({products.length})
+                    View all ({products.length})
                   </button>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-3">

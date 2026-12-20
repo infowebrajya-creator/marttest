@@ -21,6 +21,7 @@ import { useProductStore } from '../../store/useProductStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
 import { useBillingStore } from '../../store/useBillingStore';
+import { useStaffStore } from '../../store/useStaffStore';
 import type { OnlineOrder, OnlineOrderStatus } from '../../types';
 
 interface OrdersSectionProps {
@@ -88,10 +89,25 @@ function formatMoney(n: number) {
 }
 
 export const OrdersSection: React.FC<OrdersSectionProps> = ({ onToast, onOrderAccepted }) => {
-  const { orders, isLoading, error, loadOrders, transitionOrderStatus } = useOnlineOrderStore();
+  const { orders, isLoading, error, loadOrders, transitionOrderStatus, assignOrderStaff } = useOnlineOrderStore();
   const products = useProductStore((s) => s.products);
   const user = useAuthStore((s) => s.user);
   const shopProfile = useSettingsStore((s) => s.shopProfile);
+  const staffUsers = useStaffStore((s) => s.staff);
+  const loadStaff = useStaffStore((s) => s.loadStaff);
+
+  useEffect(() => {
+    void loadStaff();
+  }, [loadStaff]);
+
+  const packers = useMemo(
+    () => staffUsers.filter((s) => s.role === 'picker' && s.isActive !== false),
+    [staffUsers]
+  );
+  const deliveryPartners = useMemo(
+    () => staffUsers.filter((s) => s.role === 'delivery_partner' && s.isActive !== false),
+    [staffUsers]
+  );
 
   const [subView, setSubView] = useState<'orders' | 'customers'>('orders');
   const [activeTab, setActiveTab] = useState<FilterTab>('pending');
@@ -649,6 +665,73 @@ export const OrdersSection: React.FC<OrdersSectionProps> = ({ onToast, onOrderAc
                       ✓ Accept Order
                     </button>
                   </>
+                )}
+
+                {(selectedOrder.status === 'accepted' || selectedOrder.status === 'packing' || selectedOrder.status === 'ready_for_pickup' || selectedOrder.status === 'out_for_delivery') && (
+                  <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-2.5 pb-2 mb-1 border-b border-slate-100">
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
+                        Assign Packer
+                      </label>
+                      <select
+                        value={selectedOrder.pickerId || ''}
+                        onChange={async (e) => {
+                          const id = e.target.value || null;
+                          const staff = packers.find((p) => p.id === id);
+                          const res = await assignOrderStaff({
+                            orderId: selectedOrder.id,
+                            role: 'picker',
+                            staffId: id,
+                            staffName: staff?.name || null,
+                          });
+                          if (res.success) {
+                            onToast('success', 'Packer Assigned', staff ? `Assigned to ${staff.name}` : 'Unassigned');
+                          } else {
+                            onToast('error', 'Assign Failed', res.error);
+                          }
+                        }}
+                        className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700"
+                      >
+                        <option value="">Any Available Packer</option>
+                        {packers.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
+                        Assign Delivery Partner
+                      </label>
+                      <select
+                        value={selectedOrder.deliveryPartnerId || ''}
+                        onChange={async (e) => {
+                          const id = e.target.value || null;
+                          const staff = deliveryPartners.find((p) => p.id === id);
+                          const res = await assignOrderStaff({
+                            orderId: selectedOrder.id,
+                            role: 'delivery_partner',
+                            staffId: id,
+                            staffName: staff?.name || null,
+                          });
+                          if (res.success) {
+                            onToast('success', 'Partner Assigned', staff ? `Assigned to ${staff.name}` : 'Unassigned');
+                          } else {
+                            onToast('error', 'Assign Failed', res.error);
+                          }
+                        }}
+                        className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700"
+                      >
+                        <option value="">Any Available Partner</option>
+                        {deliveryPartners.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
                 )}
 
                 {(selectedOrder.status === 'accepted' || selectedOrder.status === 'packing' || selectedOrder.status === 'ready_for_pickup') && (
