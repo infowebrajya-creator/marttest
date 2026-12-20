@@ -2206,28 +2206,28 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
           isReturnMode ? 'bg-red-50/40 border-2 border-red-300' : 'bg-white border border-[#DFE6F1]'
         }`}>
           <div className={`px-3.5 py-2.5 border-b flex items-center justify-between shrink-0 ${
-            isReturnMode ? 'bg-[#DC2626] border-[#B91C1C]' : 'bg-[#10213F] border-[#0B1830]'
+            isReturnMode ? 'bg-[#DC2626] border-[#B91C1C] text-white' : 'bg-slate-50 border-slate-200 text-[#0F172A]'
           }`}>
-            <h3 className="text-[13px] font-semibold text-white uppercase tracking-wider flex items-center gap-2">
+            <h3 className="text-[13px] font-semibold flex items-center gap-2">
               {isReturnMode ? (
-                <RotateCcw className="w-4 h-4 text-white" />
+                <RotateCcw className="w-4 h-4 text-white" strokeWidth={1.5} />
               ) : (
-                <ShoppingBag className="w-4 h-4 text-[#E5AD45]" />
+                <ShoppingBag className="w-4 h-4 text-slate-500" strokeWidth={1.5} />
               )}
-              {isReturnMode ? `Return Items Table (${items.length} Items)` : `Product Entry Table (${items.length} Items)`}
+              {isReturnMode ? `Return Items (${items.length})` : `Product Entry Table (${items.length})`}
             </h3>
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => setIsQuickAddModalOpen(true)}
-                className={`px-3 py-1 rounded-[7px] text-[12px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                className={`px-3 py-1 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
                   isReturnMode
                     ? 'bg-white hover:bg-red-50 text-[#B91C1C] border border-red-200'
-                    : 'bg-[#0B1830] hover:bg-[#192F56] text-white border border-white/15'
+                    : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
                 }`}
                 title="Add unidentified / unlisted item directly to bill"
               >
-                <Zap className={`w-3.5 h-3.5 ${isReturnMode ? 'text-[#B91C1C]' : 'text-[#E5AD45]'}`} /> Quick Add
+                <Zap className={`w-3.5 h-3.5 ${isReturnMode ? 'text-[#B91C1C]' : 'text-slate-500'}`} strokeWidth={1.5} /> Quick Add
               </button>
               {items.length > 0 && (
                 <button
@@ -2525,15 +2525,15 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
           isReturnMode ? 'bg-red-50/60 border-2 border-red-300' : 'bg-white border border-[#DFE6F1]'
         }`}>
           <div className={`px-3.5 py-2 flex items-center justify-between border-b ${
-            isReturnMode ? 'bg-[#991B1B] border-[#7F1D1D]' : 'bg-[#10213F] border-[#0B1830]'
+            isReturnMode ? 'bg-[#991B1B] border-[#7F1D1D] text-white' : 'bg-slate-50 border-slate-200 text-[#0F172A]'
           }`}>
             <div className="flex items-center gap-3">
-              <h3 className="text-[12px] font-semibold text-white uppercase tracking-wider flex items-center gap-2">
-                <FileText className="w-3.5 h-3.5 text-[#E5AD45]" />
+              <h3 className="text-[13px] font-semibold flex items-center gap-2">
+                <FileText className={`w-3.5 h-3.5 ${isReturnMode ? 'text-white' : 'text-slate-500'}`} strokeWidth={1.5} />
                 {isReturnMode ? 'Return Summary' : 'Bill Summary'}
               </h3>
               {items.length > 0 && (
-                <span className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-[11px] font-bold tabular-nums">
+                <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-medium tabular-nums">
                   Est. Margin: +₹{cartGrossProfit.toFixed(0)} ({cartMarginPct.toFixed(1)}%)
                 </span>
               )}
@@ -2541,10 +2541,10 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
             <button
               type="button"
               onClick={() => setInvoiceType(invoiceType === 'gst' ? 'simple' : 'gst')}
-              className={`px-2.5 py-1 rounded-[7px] text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border ${
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer border ${
                 isGstEnabled
                   ? 'bg-[#159B55] text-white border-[#159B55] hover:bg-[#128347]'
-                  : 'bg-[#0B1830] text-white/90 border-white/20 hover:bg-[#192F56]'
+                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
               }`}
               title={isGstEnabled ? 'Click to turn GST OFF' : 'Click to turn GST ON'}
             >
@@ -2685,14 +2685,14 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
           isReturnMode ? 'bg-red-50/50 border-2 border-red-300' : 'bg-white border border-[#DFE6F1]'
         }`}>
           <div className={`px-3.5 py-2.5 flex items-center justify-between border-b shrink-0 ${
-            isReturnMode ? 'bg-[#991B1B] border-[#7F1D1D]' : 'bg-[#10213F] border-[#0B1830]'
+            isReturnMode ? 'bg-[#991B1B] border-[#7F1D1D] text-white' : 'bg-slate-50 border-slate-200 text-[#0F172A]'
           }`}>
-            <h3 className="text-[13px] font-semibold text-white uppercase tracking-wider flex items-center gap-2">
-              <IndianRupee className="w-4 h-4 text-[#E5AD45]" />
+            <h3 className="text-[13px] font-semibold flex items-center gap-2">
+              <IndianRupee className={`w-4 h-4 ${isReturnMode ? 'text-white' : 'text-slate-500'}`} strokeWidth={1.5} />
               {isReturnMode ? 'Return Settlement' : 'Payment & Settle'}
             </h3>
-            <span className="text-[11px] font-bold text-blue-200 tabular-nums">
-              {items.length} {items.length === 1 ? 'Item' : 'Items'}
+            <span className={`text-xs font-medium tabular-nums ${isReturnMode ? 'text-red-100' : 'text-slate-500'}`}>
+              {items.length} {items.length === 1 ? 'item' : 'items'}
             </span>
           </div>
 
@@ -2729,20 +2729,20 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
             )}
 
             {/* Grand Net Payable / Return Refund Highlight */}
-            <div className={`p-2.5 border rounded-[8px] text-center ${
-              isReturnMode ? 'bg-red-100 border-red-400' : 'bg-[#E8F0FF] border-[#C7DAFF]'
+            <div className={`p-3 border rounded-lg text-center ${
+              isReturnMode ? 'bg-red-100 border-red-300' : 'bg-slate-50 border-slate-200'
             }`}>
-              <span className={`text-[10px] font-bold uppercase tracking-wider ${
-                isReturnMode ? 'text-[#991B1B]' : 'text-[#15294D]'
+              <span className={`text-xs font-medium ${
+                isReturnMode ? 'text-[#991B1B]' : 'text-slate-500'
               }`}>
                 {isReturnMode
                   ? 'Total Return Refund'
                   : walletAppliedAmount > 0
                   ? 'Net Payable (After Wallet)'
-                  : 'Net Payable Grand Total'}
+                  : 'Net Payable'}
               </span>
-              <div className={`text-[30px] xl:text-[32px] font-black tabular-nums leading-tight tracking-tight ${
-                isReturnMode ? 'text-[#DC2626]' : 'text-[#10213F]'
+              <div className={`text-[28px] xl:text-[32px] font-semibold tabular-nums leading-tight tracking-tight mt-0.5 ${
+                isReturnMode ? 'text-[#DC2626]' : 'text-[#0F172A]'
               }`}>
                 {formatCurrency(isReturnMode ? totals.netPayable : finalPayableAfterWallet)}
               </div>
@@ -2800,7 +2800,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
                     setOnlineTenderedInput('0');
                     setPaymentMode('cash');
                   }}
-                  className="py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-extrabold cursor-pointer disabled:opacity-50 transition-colors"
+                  className="py-1.5 rounded-lg border border-slate-200 bg-white hover:border-[#1D4ED8]/40 hover:text-[#1D4ED8] text-slate-700 text-xs font-medium cursor-pointer disabled:opacity-50 transition-colors"
                 >
                   Full Cash
                 </button>
@@ -2812,7 +2812,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
                     setCashTenderedInput('0');
                     setPaymentMode('upi');
                   }}
-                  className="py-1.5 rounded-lg border border-violet-300 bg-violet-50 hover:bg-violet-100 text-violet-800 text-[11px] font-extrabold cursor-pointer disabled:opacity-50 transition-colors"
+                  className="py-1.5 rounded-lg border border-slate-200 bg-white hover:border-[#1D4ED8]/40 hover:text-[#1D4ED8] text-slate-700 text-xs font-medium cursor-pointer disabled:opacity-50 transition-colors"
                 >
                   Full UPI
                 </button>
@@ -2824,7 +2824,7 @@ export const BillingSection: React.FC<BillingSectionProps> = ({ isActiveTab = tr
                     setOnlineTenderedInput('0');
                     setPaymentMode('credit');
                   }}
-                  className="py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-extrabold cursor-pointer disabled:opacity-50 transition-colors"
+                  className="py-1.5 rounded-lg border border-slate-200 bg-white hover:border-[#1D4ED8]/40 hover:text-[#1D4ED8] text-slate-700 text-xs font-medium cursor-pointer disabled:opacity-50 transition-colors"
                 >
                   Khata
                 </button>

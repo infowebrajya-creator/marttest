@@ -802,19 +802,19 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
     <div className="max-w-4xl md:max-w-6xl lg:max-w-7xl mx-auto space-y-4 font-sans text-[#172B4D] pb-24 md:pb-6">
       {/* CASE 1: Main Settings Hub Menu (activeTab === null) */}
       {activeTab === null && (
-        <div className="space-y-4 animate-in fade-in duration-150">
+        <div className="space-y-4">
           {/* Header Card */}
-          <div className="bg-white border border-[#D8E1EC] rounded-2xl p-4 sm:p-5 shadow-xs">
+          <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#2563EB]/10 to-[#1E3A8A]/15 border border-[#2563EB]/25 flex items-center justify-center text-[#2563EB] shadow-2xs shrink-0">
-                  <Store className="w-6 h-6" />
+                <div className="w-10 h-10 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-600 shrink-0">
+                  <Store className="w-5 h-5" strokeWidth={1.5} />
                 </div>
                 <div>
-                  <h2 className="text-base sm:text-lg font-black text-[#172B4D] tracking-tight">
-                    Settings & Configuration
+                  <h2 className="text-base sm:text-lg font-semibold text-[#0F172A]">
+                    Settings &amp; Configuration
                   </h2>
-                  <p className="text-xs text-[#64748B] mt-0.5 leading-relaxed">
+                  <p className="text-xs text-slate-500 mt-0.5">
                     Select a category below to configure store details, billing rules, hardware, and data
                   </p>
                 </div>
@@ -822,20 +822,20 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
 
               {/* Desktop Quick Status Bar (hidden on mobile) */}
               <div className="hidden md:flex items-center gap-2 shrink-0">
-                <div className="px-3 py-1.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center gap-2 text-xs">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                  <span className="text-[#64748B] font-medium">Billing:</span>
-                  <span className="font-bold text-[#172B4D]">{billingForm.defaultInvoiceType === 'gst' ? 'GST Mode' : 'Simple'}</span>
+                <div className="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center gap-2 text-xs">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                  <span className="text-slate-500">Billing:</span>
+                  <span className="font-medium text-[#0F172A]">{billingForm.defaultInvoiceType === 'gst' ? 'GST Mode' : 'Simple'}</span>
                 </div>
-                <div className="px-3 py-1.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center gap-2 text-xs">
-                  <Printer className="w-3.5 h-3.5 text-[#64748B]" />
-                  <span className="text-[#64748B] font-medium">Printer:</span>
-                  <span className="font-bold text-[#172B4D]">{printSettings?.paperSize || 'A5'}</span>
+                <div className="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center gap-2 text-xs">
+                  <Printer className="w-3.5 h-3.5 text-slate-500" strokeWidth={1.5} />
+                  <span className="text-slate-500">Printer:</span>
+                  <span className="font-medium text-[#0F172A]">{printSettings?.paperSize || 'A5'}</span>
                 </div>
-                <div className="px-3 py-1.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center gap-2 text-xs">
-                  {soundOn ? <Volume2 className="w-3.5 h-3.5 text-indigo-500" /> : <VolumeX className="w-3.5 h-3.5 text-slate-400" />}
-                  <span className="text-[#64748B] font-medium">Audio:</span>
-                  <span className="font-bold text-[#172B4D]">{soundOn ? 'On' : 'Muted'}</span>
+                <div className="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center gap-2 text-xs">
+                  {soundOn ? <Volume2 className="w-3.5 h-3.5 text-slate-500" strokeWidth={1.5} /> : <VolumeX className="w-3.5 h-3.5 text-slate-400" strokeWidth={1.5} />}
+                  <span className="text-slate-500">Audio:</span>
+                  <span className="font-medium text-[#0F172A]">{soundOn ? 'On' : 'Muted'}</span>
                 </div>
               </div>
             </div>
@@ -896,19 +896,19 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                   }
                   setActiveTab(cat.id);
                 }}
-                className="p-3 bg-white hover:bg-[#F8FAFC] border border-[#D8E1EC] hover:border-[#2563EB]/50 rounded-xl cursor-pointer transition-all shadow-2xs hover:shadow-sm flex items-center justify-between gap-2.5 group"
+                className="p-3 bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-300 rounded-xl cursor-pointer transition-colors flex items-center justify-between gap-2.5 group"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 shadow-2xs ${cat.iconBg} group-hover:scale-105 transition-transform`}>
+                  <div className="w-9 h-9 rounded-lg border border-slate-200 bg-slate-50 text-slate-600 flex items-center justify-center shrink-0">
                     {cat.icon}
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <h3 className="text-[13px] font-extrabold text-[#172B4D] group-hover:text-[#2563EB] transition-colors truncate">
+                      <h3 className="text-[13px] font-semibold text-[#0F172A] group-hover:text-[#1D4ED8] transition-colors truncate">
                         {cat.title}
                       </h3>
                     </div>
-                    <p className="text-[11px] text-[#64748B] truncate mt-0.5">
+                    <p className="text-[11px] text-slate-500 truncate mt-0.5">
                       {cat.subtitle}
                     </p>
                   </div>
@@ -916,12 +916,12 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
 
                 <div className="flex items-center gap-1.5 shrink-0">
                   {cat.meta && (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#F1F5F9] text-[#334155] border border-[#CBD5E1] group-hover:bg-[#EFF6FF] group-hover:text-[#2563EB] group-hover:border-[#BFDBFE] transition-colors">
+                    <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">
                       {cat.meta}
                     </span>
                   )}
-                  <div className="w-6 h-6 rounded-md bg-[#EFF6FF] group-hover:bg-[#2563EB] text-[#2563EB] group-hover:text-white flex items-center justify-center transition-all">
-                    <ChevronRight className="w-3.5 h-3.5" />
+                  <div className="w-6 h-6 rounded-md text-slate-400 group-hover:text-[#1D4ED8] flex items-center justify-center transition-colors">
+                    <ChevronRight className="w-4 h-4" strokeWidth={1.5} />
                   </div>
                 </div>
               </div>

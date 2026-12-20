@@ -292,7 +292,7 @@ export const OrdersSection: React.FC<OrdersSectionProps> = ({ onToast, onOrderAc
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-black text-[#10213F]">Online COD Orders</h2>
+                <h2 className="text-base font-semibold text-[#0F172A]">Online COD Orders</h2>
                 {counts.pending > 0 && (
                   <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200 animate-pulse">
                     {counts.pending} New
@@ -489,7 +489,7 @@ export const OrdersSection: React.FC<OrdersSectionProps> = ({ onToast, onOrderAc
                         onClick={() => void handleStatusChange(order, 'out_for_delivery')}
                         className="w-full py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
                       >
-                        🚚 Send Out for Delivery
+                        Send Out for Delivery
                       </button>
                     </div>
                   )}
@@ -502,7 +502,7 @@ export const OrdersSection: React.FC<OrdersSectionProps> = ({ onToast, onOrderAc
                         onClick={() => void handleStatusChange(order, 'delivered')}
                         className="w-full py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
                       >
-                        💵 Mark Delivered (COD Paid)
+                        Mark Delivered (COD Paid)
                       </button>
                     </div>
                   )}
@@ -750,7 +750,7 @@ export const OrdersSection: React.FC<OrdersSectionProps> = ({ onToast, onOrderAc
                       onClick={() => void handleStatusChange(selectedOrder, 'out_for_delivery')}
                       className="px-5 py-2 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white cursor-pointer"
                     >
-                      🚚 Send Out for Delivery
+                      Send Out for Delivery
                     </button>
                   </>
                 )}
@@ -771,7 +771,7 @@ export const OrdersSection: React.FC<OrdersSectionProps> = ({ onToast, onOrderAc
                       onClick={() => void handleStatusChange(selectedOrder, 'delivered')}
                       className="px-5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
                     >
-                      💵 Mark Delivered (COD Collected)
+                      Mark Delivered (COD Collected)
                     </button>
                   </>
                 )}

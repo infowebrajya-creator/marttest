@@ -481,27 +481,29 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
       {/* Top Header & Actions */}
       <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between bg-white border border-[#D8E1EC] rounded-xl p-3 sm:p-4 shadow-sm shrink-0 gap-3">
         <div>
-          <h2 className="text-base font-extrabold text-[#172B4D] flex items-center gap-2">
-            <Package className="w-5 h-5 text-[#2563EB]" /> Products & Retail Catalog ({products.length} Items)
+          <h2 className="text-base font-semibold text-[#0F172A] flex items-center gap-2">
+            <Package className="w-4 h-4 text-slate-500" strokeWidth={1.5} />
+            <span>Products &amp; Retail Catalog</span>
+            <span className="text-xs font-medium text-slate-400 tabular-nums">({products.length})</span>
           </h2>
-          <p className="text-xs text-[#64748B] mt-0.5">Manage SKU codes, barcodes, MRP/rates, GST slabs, and bulk import spreadsheets</p>
+          <p className="text-xs text-slate-500 mt-0.5">Manage SKU codes, barcodes, MRP/rates, GST slabs, and bulk imports</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 w-full lg:w-auto">
           <button
             onClick={handleRunTestSuite}
-            className="px-2.5 py-1.5 bg-[#F3E8FF] hover:bg-[#E9D5FF] text-[#7E22CE] border border-[#E9D5FF] rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
             title="Run 6 import validation safety tests"
           >
-            <ShieldCheck className="w-4 h-4 text-[#7E22CE]" /> Tests
+            <ShieldCheck className="w-3.5 h-3.5 text-slate-500" strokeWidth={1.5} /> Tests
           </button>
 
           <button
             onClick={() => setIsScannerOpen(true)}
-            className="px-2.5 py-1.5 bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] border border-[#BFDBFE] rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
-            title="Scan purchase bill with AI camera"
+            className="px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+            title="Scan purchase bill with camera"
           >
-            <Camera className="w-4 h-4 text-[#2563EB]" /> Scan Bill
+            <Camera className="w-3.5 h-3.5 text-slate-500" strokeWidth={1.5} /> Scan Bill
           </button>
 
           <button
@@ -509,24 +511,24 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
               setScannerMode('catalog');
               setIsBarcodeScannerOpen(true);
             }}
-            className="px-2.5 py-1.5 bg-[#ECFDF5] hover:bg-[#D1FAE5] text-[#047857] border border-[#A7F3D0] rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+            className="px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
             title="Scan item barcode to view or quickly create"
           >
-            <Scan className="w-4 h-4 text-[#059669]" /> Scan Item
+            <Scan className="w-3.5 h-3.5 text-slate-500" strokeWidth={1.5} /> Scan Item
           </button>
 
           <button
             onClick={() => setIsBulkImportOpen(true)}
-            className="px-2.5 py-1.5 bg-[#DBEAFE] hover:bg-[#BFDBFE] text-[#123B70] border border-[#BFDBFE] rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
           >
-            <Upload className="w-4 h-4" /> Import
+            <Upload className="w-3.5 h-3.5 text-slate-500" strokeWidth={1.5} /> Import
           </button>
 
           <button
             onClick={exportCSV}
-            className="px-2.5 py-1.5 bg-white hover:bg-[#F5F9FF] text-[#172B4D] border border-[#D8E1EC] rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
           >
-            <Download className="w-4 h-4" /> Export
+            <Download className="w-3.5 h-3.5 text-slate-500" strokeWidth={1.5} /> Export
           </button>
 
           <button
@@ -534,26 +536,26 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
               setBarcodeTargetProduct(null);
               setIsBarcodeModalOpen(true);
             }}
-            className="px-2.5 py-1.5 bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] border border-[#BFDBFE] rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+            className="px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
             title="Generate and print barcode stickers & price labels"
           >
-            <Tag className="w-4 h-4 text-[#2563EB]" /> Labels
+            <Tag className="w-3.5 h-3.5 text-slate-500" strokeWidth={1.5} /> Labels
           </button>
 
           <button
             type="button"
             onClick={() => setIsManageCategoriesOpen(true)}
-            className="px-2.5 py-1.5 bg-[#F8FAFC] hover:bg-[#EFF6FF] text-[#172B4D] border border-[#D8E1EC] rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
             title="Create or delete product categories"
           >
-            <Layers className="w-4 h-4 text-[#2563EB]" /> Categories
+            <Layers className="w-3.5 h-3.5 text-slate-500" strokeWidth={1.5} /> Categories
           </button>
 
           <button
             onClick={handleOpenAddModal}
-            className="px-3.5 py-1.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+            className="px-3.5 py-1.5 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
           >
-            <Plus className="w-4 h-4" /> Add Product
+            <Plus className="w-3.5 h-3.5" strokeWidth={1.5} /> Add Product
           </button>
         </div>
       </div>

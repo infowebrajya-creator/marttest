@@ -62,32 +62,33 @@ export const StoreAuthModal: React.FC<StoreAuthModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-100">
-        <div className="bg-gradient-to-r from-[#10213F] to-[#1e3a6d] text-white p-6 relative">
+    <div className="fixed inset-0 z-50 bg-[#14181F]/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl max-w-md w-full shadow-xl overflow-hidden border border-[#14181F]/10">
+        <div className="bg-[#FAF9F6] border-b border-[#14181F]/8 p-6 relative">
           <button
             type="button"
             onClick={onClose}
-            className="absolute top-4 right-4 p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+            aria-label="Close"
+            className="absolute top-5 right-5 p-1.5 rounded-lg hover:bg-[#14181F]/8 text-[#14181F]/60 cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" strokeWidth={1.5} />
           </button>
-          <div className="flex items-center gap-2 text-amber-300 text-xs font-bold uppercase tracking-wider">
-            <ShieldCheck className="w-4 h-4" />
-            {storeName}
+          <div className="flex items-center gap-1.5 text-[#0C831F] text-xs font-medium">
+            <ShieldCheck className="w-4 h-4" strokeWidth={1.5} />
+            <span>{storeName}</span>
           </div>
-          <h2 className="text-xl font-black mt-1">
-            {mode === 'login' ? 'Welcome Back' : 'Create Customer Account'}
+          <h2 className="text-lg font-semibold text-[#14181F] mt-1.5">
+            {mode === 'login' ? 'Sign in to your account' : 'Create a customer account'}
           </h2>
-          <p className="text-xs text-white/75 mt-1">
+          <p className="text-xs text-[#14181F]/60 mt-1">
             {mode === 'login'
-              ? 'Sign in to place Cash-on-Delivery orders and track deliveries.'
-              : 'Quick sign-up for doorstep Cash-on-Delivery shopping.'}
+              ? 'Place Cash on Delivery orders and track deliveries'
+              : 'Quick sign-up for doorstep Cash on Delivery'}
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          <div className="flex rounded-xl bg-slate-100 p-1">
+          <div className="flex rounded-lg bg-[#FAF9F6] border border-[#14181F]/8 p-1">
             <button
               type="button"
               onClick={() => {
@@ -95,11 +96,11 @@ export const StoreAuthModal: React.FC<StoreAuthModalProps> = ({
                 setError(null);
                 setInfo(null);
               }}
-              className={`flex-1 py-2 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
-                mode === 'login' ? 'bg-white text-[#10213F] shadow-xs' : 'text-slate-500'
+              className={`flex-1 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                mode === 'login' ? 'bg-white text-[#14181F] shadow-2xs' : 'text-[#14181F]/55'
               }`}
             >
-              Sign In
+              Sign in
             </button>
             <button
               type="button"
@@ -108,11 +109,11 @@ export const StoreAuthModal: React.FC<StoreAuthModalProps> = ({
                 setError(null);
                 setInfo(null);
               }}
-              className={`flex-1 py-2 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
-                mode === 'signup' ? 'bg-white text-[#10213F] shadow-xs' : 'text-slate-500'
+              className={`flex-1 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                mode === 'signup' ? 'bg-white text-[#14181F] shadow-2xs' : 'text-[#14181F]/55'
               }`}
             >
-              Create Account
+              Create account
             </button>
           </div>
 
@@ -161,24 +162,24 @@ export const StoreAuthModal: React.FC<StoreAuthModalProps> = ({
           )}
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Email Address</label>
+            <label className="block text-xs font-medium text-[#14181F]/80 mb-1">Email address</label>
             <div className="relative">
-              <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Mail className="w-4 h-4 text-[#14181F]/40 absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.5} />
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#2161E8]/25"
+                className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-[#14181F]/12 focus:outline-none focus:ring-2 focus:ring-[#0C831F]/20"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Password</label>
+            <label className="block text-xs font-medium text-[#14181F]/80 mb-1">Password</label>
             <div className="relative">
-              <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Lock className="w-4 h-4 text-[#14181F]/40 absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.5} />
               <input
                 type="password"
                 required
@@ -186,7 +187,7 @@ export const StoreAuthModal: React.FC<StoreAuthModalProps> = ({
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Minimum 6 characters"
-                className="w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#2161E8]/25"
+                className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-[#14181F]/12 focus:outline-none focus:ring-2 focus:ring-[#0C831F]/20"
               />
             </div>
           </div>
@@ -194,10 +195,10 @@ export const StoreAuthModal: React.FC<StoreAuthModalProps> = ({
           <button
             type="submit"
             disabled={isAuthLoading}
-            className="w-full py-3 rounded-xl bg-[#2161E8] hover:bg-[#1a52cc] text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+            className="w-full py-2.5 rounded-lg bg-[#0C831F] hover:bg-[#0A6C19] text-white font-medium text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
           >
             {isAuthLoading && <Loader2 className="w-4 h-4 animate-spin" />}
-            {mode === 'login' ? 'Sign In & Continue' : 'Create Account'}
+            {mode === 'login' ? 'Sign in' : 'Create account'}
           </button>
         </form>
       </div>

@@ -634,23 +634,23 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F3F6FC] text-[#15294D] flex flex-col antialiased">
-      {/* Unified Single-Row Application Header (#10213F with Gold Bottom Border) */}
-      <header className="no-print bg-[#10213F] text-white shrink-0 border-b-2 border-[#E5AD45] shadow-sm sticky top-0 z-40 px-3 lg:px-5 min-h-[64px] md:h-[74px] flex items-center justify-between gap-2 safe-area-pt">
+    <div className="min-h-screen bg-[#F7F8FA] text-[#0F172A] flex flex-col antialiased">
+      {/* Unified Single-Row Application Header */}
+      <header className="no-print bg-[#0F172A] text-white shrink-0 border-b border-white/10 sticky top-0 z-40 px-4 lg:px-6 min-h-[60px] md:h-[64px] flex items-center justify-between gap-2 safe-area-pt">
         {/* LEFT: Brand Identity + Vertical Separator */}
         <div className="flex items-center gap-2.5 shrink-0">
-          <div className="w-9 h-9 rounded-[8px] bg-white p-0.5 shadow-xs shrink-0 flex items-center justify-center overflow-hidden border border-white/20">
+          <div className="w-8 h-8 rounded-lg bg-white p-0.5 shrink-0 flex items-center justify-center overflow-hidden border border-white/15">
             <img src="/logo.png" alt="WebRajya Invoice" className="w-full h-full object-contain" />
           </div>
           <div className="flex flex-col leading-none">
-            <h1 className="text-[15px] font-bold text-white tracking-wide uppercase leading-tight">
-              WEBRAJYA
+            <h1 className="text-sm font-semibold text-white leading-tight">
+              WebRajya
             </h1>
-            <span className="text-[11px] font-bold text-[#E5AD45] tracking-[0.14em] uppercase leading-tight">
-              INVOICE
+            <span className="text-[11px] font-medium text-white/60 leading-tight">
+              Invoice POS
             </span>
           </div>
-          <div className="hidden md:block h-8 w-px bg-white/15 ml-2 mr-1" />
+          <div className="hidden md:block h-6 w-px bg-white/15 ml-2 mr-1" />
         </div>
 
         {/* CENTER: Categorized Desktop Navigation */}
@@ -837,21 +837,18 @@ export function App() {
 
             {/* Dropdown Menu Popup */}
             {isToolsMenuOpen && (
-              <div 
-                className="absolute right-0 top-full mt-2 w-72 sm:w-80 bg-white rounded-xl shadow-2xl border border-slate-200 p-1.5 text-slate-800 z-50 animate-in fade-in zoom-in-95 duration-150"
+              <div
+                className="absolute right-0 top-full mt-2 w-72 bg-white rounded-xl shadow-xl border border-slate-200 p-1.5 text-slate-800 z-50"
                 role="menu"
               >
                 <div className="px-3 py-2 border-b border-slate-100 flex items-center justify-between">
-                  <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">
-                    Quick Tools & Services
+                  <span className="text-xs font-semibold text-slate-500">
+                    Quick tools
                   </span>
-                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/60">
-                    6 Tools
-                  </span>
+                  <span className="text-[11px] text-slate-400 tabular-nums">6 items</span>
                 </div>
 
-                <div className="py-1 space-y-1">
-                  {/* 1. WebRajya AI Chatbot */}
+                <div className="py-1 space-y-0.5">
                   <button
                     type="button"
                     role="menuitem"
@@ -859,27 +856,17 @@ export function App() {
                       toggleChatbot(true);
                       setIsToolsMenuOpen(false);
                     }}
-                    className="w-full flex items-center gap-3 p-2 rounded-lg text-left hover:bg-indigo-50 border border-transparent hover:border-indigo-200 transition-all group cursor-pointer"
+                    className="w-full flex items-center gap-3 p-2 rounded-lg text-left hover:bg-slate-50 transition-colors cursor-pointer"
                   >
-                    <div className="w-9 h-9 rounded-lg bg-white p-1 flex items-center justify-center shrink-0 shadow-xs border border-slate-200 group-hover:scale-105 transition-transform">
-                      <img src="/logo.png" alt="WebRajya Logo" className="w-full h-full object-contain" />
+                    <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                      <img src="/logo.png" alt="WebRajya" className="w-5 h-5 object-contain" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="font-bold text-xs text-slate-800 group-hover:text-indigo-950 flex items-center gap-1.5">
-                          WebRajya AI Chatbot
-                        </span>
-                        <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">
-                          Free AI
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                        Ask questions, software directions & store help
-                      </p>
+                      <div className="font-medium text-xs text-slate-900">WebRajya Assistant</div>
+                      <p className="text-[11px] text-slate-500 truncate">Software help and store guidance</p>
                     </div>
                   </button>
 
-                  {/* 2. App Download / Install */}
                   {!isInsideElectron ? (
                     <button
                       type="button"
@@ -889,44 +876,30 @@ export function App() {
                         setIsInstallModalOpen(true);
                         setIsToolsMenuOpen(false);
                       }}
-                      className="w-full flex items-center gap-3 p-2 rounded-lg text-left hover:bg-emerald-50 border border-transparent hover:border-emerald-200 transition-all group cursor-pointer"
+                      className="w-full flex items-center gap-3 p-2 rounded-lg text-left hover:bg-slate-50 transition-colors cursor-pointer"
                     >
-                      <div className="w-9 h-9 rounded-lg bg-emerald-100 text-emerald-700 border border-emerald-200 flex items-center justify-center shrink-0 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
-                        <Download className="w-4 h-4" />
+                      <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                        <Download className="w-4 h-4" strokeWidth={1.5} />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="font-bold text-xs text-slate-800 group-hover:text-emerald-950">
-                            {isInstalled || isStandalone ? 'App Ready' : 'Download / Install App'}
-                          </span>
-                          <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">
-                            {isInstalled || isStandalone ? 'Ready' : 'PC & Mobile'}
-                          </span>
+                        <div className="font-medium text-xs text-slate-900">
+                          {isInstalled || isStandalone ? 'App Ready' : 'Install Desktop / Mobile App'}
                         </div>
-                        <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                          Windows desktop .exe & Mobile PWA
-                        </p>
+                        <p className="text-[11px] text-slate-500 truncate">Windows .exe and Mobile PWA</p>
                       </div>
                     </button>
                   ) : (
-                    <div className="w-full flex items-center gap-3 p-2 rounded-lg text-left bg-emerald-50/70 border border-emerald-200/80">
-                      <div className="w-9 h-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                        <Monitor className="w-4 h-4" />
+                    <div className="w-full flex items-center gap-3 p-2 rounded-lg text-left bg-slate-50">
+                      <div className="w-8 h-8 rounded-lg bg-slate-200 text-slate-700 flex items-center justify-center shrink-0">
+                        <Monitor className="w-4 h-4" strokeWidth={1.5} />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold text-xs text-emerald-950">Windows App Active</span>
-                          <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-200 text-emerald-900 flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse"></span>
-                            v1.0
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-emerald-700 truncate mt-0.5">Desktop Edition Installed</p>
+                        <div className="font-medium text-xs text-slate-900">Windows App Active</div>
+                        <p className="text-[11px] text-slate-500 truncate">Desktop Edition</p>
                       </div>
                     </div>
                   )}
 
-                  {/* Reports Quick Hub */}
                   <button
                     type="button"
                     role="menuitem"
@@ -934,27 +907,17 @@ export function App() {
                       setIsEssentialReportsOpen(true);
                       setIsToolsMenuOpen(false);
                     }}
-                    className="w-full flex items-center gap-3 p-2 rounded-lg text-left hover:bg-blue-50 border border-transparent hover:border-blue-200 transition-all group cursor-pointer"
+                    className="w-full flex items-center gap-3 p-2 rounded-lg text-left hover:bg-slate-50 transition-colors cursor-pointer"
                   >
-                    <div className="w-9 h-9 rounded-lg bg-blue-100 text-blue-700 border border-blue-200 flex items-center justify-center shrink-0 group-hover:bg-blue-700 group-hover:text-white transition-colors">
-                      <BarChart3 className="w-4 h-4" />
+                    <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                      <BarChart3 className="w-4 h-4" strokeWidth={1.5} />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="font-bold text-xs text-slate-800 group-hover:text-blue-950">
-                          Reports
-                        </span>
-                        <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-blue-100 text-blue-800">
-                          5 Essential
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                        Sales, Gross Profit, Low Stock, Khata & GST
-                      </p>
+                      <div className="font-medium text-xs text-slate-900">Essential Reports</div>
+                      <p className="text-[11px] text-slate-500 truncate">Sales, gross profit, low stock, khata & GST</p>
                     </div>
                   </button>
 
-                  {/* 2. CA Reports */}
                   <button
                     type="button"
                     role="menuitem"
@@ -962,27 +925,17 @@ export function App() {
                       setIsShareReportsOpen(true);
                       setIsToolsMenuOpen(false);
                     }}
-                    className="w-full flex items-center gap-3 p-2 rounded-lg text-left hover:bg-green-50 border border-transparent hover:border-green-200 transition-all group cursor-pointer"
+                    className="w-full flex items-center gap-3 p-2 rounded-lg text-left hover:bg-slate-50 transition-colors cursor-pointer"
                   >
-                    <div className="w-9 h-9 rounded-lg bg-green-100 text-green-700 border border-green-200 flex items-center justify-center shrink-0 group-hover:bg-green-700 group-hover:text-white transition-colors">
-                      <FileSpreadsheet className="w-4 h-4" />
+                    <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                      <FileSpreadsheet className="w-4 h-4" strokeWidth={1.5} />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="font-bold text-xs text-slate-800 group-hover:text-green-950">
-                          CA Reports
-                        </span>
-                        <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-green-100 text-green-800">
-                          Excel / PDF
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                        Share monthly sales & tax data with CA
-                      </p>
+                      <div className="font-medium text-xs text-slate-900">CA Reports</div>
+                      <p className="text-[11px] text-slate-500 truncate">Export monthly sales and tax spreadsheets</p>
                     </div>
                   </button>
 
-                  {/* 3. Daily Cash Register */}
                   <button
                     type="button"
                     role="menuitem"
@@ -990,27 +943,17 @@ export function App() {
                       setIsCashRegisterOpen(true);
                       setIsToolsMenuOpen(false);
                     }}
-                    className="w-full flex items-center gap-3 p-2 rounded-lg text-left hover:bg-amber-50 border border-transparent hover:border-amber-200 transition-all group cursor-pointer"
+                    className="w-full flex items-center gap-3 p-2 rounded-lg text-left hover:bg-slate-50 transition-colors cursor-pointer"
                   >
-                    <div className="w-9 h-9 rounded-lg bg-amber-100 text-amber-700 border border-amber-200 flex items-center justify-center shrink-0 group-hover:bg-amber-600 group-hover:text-white transition-colors">
-                      <Calculator className="w-4 h-4" />
+                    <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                      <Calculator className="w-4 h-4" strokeWidth={1.5} />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="font-bold text-xs text-slate-800 group-hover:text-amber-950">
-                          Cash Register
-                        </span>
-                        <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
-                          Daily Cash
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                        Daily cash drawer & day-end balance
-                      </p>
+                      <div className="font-medium text-xs text-slate-900">Cash Register</div>
+                      <p className="text-[11px] text-slate-500 truncate">Daily cash drawer and day-end balance</p>
                     </div>
                   </button>
 
-                  {/* 4. Support */}
                   <button
                     type="button"
                     role="menuitem"
@@ -1018,23 +961,14 @@ export function App() {
                       setIsSupportOpen(true);
                       setIsToolsMenuOpen(false);
                     }}
-                    className="w-full flex items-center gap-3 p-2 rounded-lg text-left hover:bg-red-50 border border-transparent hover:border-red-200 transition-all group cursor-pointer"
+                    className="w-full flex items-center gap-3 p-2 rounded-lg text-left hover:bg-slate-50 transition-colors cursor-pointer"
                   >
-                    <div className="w-9 h-9 rounded-lg bg-red-100 text-red-600 border border-red-200 flex items-center justify-center shrink-0 group-hover:bg-red-600 group-hover:text-white transition-colors">
-                      <Headphones className="w-4 h-4" />
+                    <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                      <Headphones className="w-4 h-4" strokeWidth={1.5} />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="font-bold text-xs text-slate-800 group-hover:text-red-950">
-                          Support
-                        </span>
-                        <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-red-100 text-red-800">
-                          Helpline
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 truncate mt-0.5">
-                        Call / WhatsApp: 9630013483
-                      </p>
+                      <div className="font-medium text-xs text-slate-900">Support</div>
+                      <p className="text-[11px] text-slate-500 truncate">Call or WhatsApp: 9630013483</p>
                     </div>
                   </button>
                 </div>

@@ -500,38 +500,23 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
       ) : (
       <>
       {/* 1. TOP METRICS ROW */}
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3 shrink-0">
-        <div className="p-3 sm:p-4 bg-white border border-[#D8E1EC] rounded-xl shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] sm:text-xs font-bold text-[#64748B] uppercase tracking-wider">Total Customers</span>
-            <div className="p-1.5 sm:p-2 bg-[#DBEAFE] text-[#2563EB] rounded-lg">
-              <Users className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            </div>
-          </div>
-          <div className="text-xl sm:text-2xl font-black text-[#172B4D] font-mono mt-1.5">{realCustomers.length}</div>
-          <p className="text-[10px] sm:text-[11px] text-[#64748B] mt-0.5 truncate">Active parties & accounts</p>
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 shrink-0">
+        <div className="p-4 bg-white border border-slate-200 rounded-xl">
+          <span className="text-xs font-medium text-slate-500">Total customers</span>
+          <div className="text-2xl font-semibold text-[#0F172A] tabular-nums mt-1">{realCustomers.length}</div>
+          <p className="text-[11px] text-slate-400 mt-0.5 truncate">Active parties &amp; accounts</p>
         </div>
 
-        <div className="p-3 sm:p-4 bg-white border border-[#D8E1EC] rounded-xl shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] sm:text-xs font-bold text-[#64748B] uppercase tracking-wider">Total Udhar / Due</span>
-            <div className="p-1.5 sm:p-2 bg-red-100 text-red-600 rounded-lg">
-              <IndianRupee className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            </div>
-          </div>
-          <div className="text-xl sm:text-2xl font-black text-red-600 font-mono mt-1.5">{formatCurrency(totalOutstanding)}</div>
-          <p className="text-[10px] sm:text-[11px] text-[#64748B] mt-0.5 truncate">Across {customersWithDue.length} party account(s)</p>
+        <div className="p-4 bg-white border border-slate-200 rounded-xl">
+          <span className="text-xs font-medium text-slate-500">Total Udhar / Due</span>
+          <div className="text-2xl font-semibold text-rose-600 tabular-nums mt-1">{formatCurrency(totalOutstanding)}</div>
+          <p className="text-[11px] text-slate-400 mt-0.5 truncate">Across {customersWithDue.length} party account(s)</p>
         </div>
 
-        <div className="col-span-2 lg:col-span-1 p-3 sm:p-4 bg-white border border-[#D8E1EC] rounded-xl shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] sm:text-xs font-bold text-[#64748B] uppercase tracking-wider">Accounts Due</span>
-            <div className="p-1.5 sm:p-2 bg-amber-100 text-amber-700 rounded-lg">
-              <AlertCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            </div>
-          </div>
-          <div className="text-xl sm:text-2xl font-black text-amber-700 font-mono mt-1.5">{customersWithDue.length} Parties</div>
-          <p className="text-[10px] sm:text-[11px] text-[#64748B] mt-0.5 truncate">Require follow-up & collection</p>
+        <div className="col-span-2 lg:col-span-1 p-4 bg-white border border-slate-200 rounded-xl">
+          <span className="text-xs font-medium text-slate-500">Accounts due</span>
+          <div className="text-2xl font-semibold text-[#0F172A] tabular-nums mt-1">{customersWithDue.length} parties</div>
+          <p className="text-[11px] text-slate-400 mt-0.5 truncate">Require follow-up &amp; collection</p>
         </div>
       </div>
 
@@ -604,7 +589,7 @@ export const CustomersSection: React.FC<CustomersSectionProps> = ({ onToast }) =
             <tbody className="divide-y divide-[#E2E8F0]">
               {filteredCustomers.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-12 text-center text-[#64748B] italic">
+                  <td colSpan={5} className="py-12 text-center text-slate-500">
                     No customers found matching "{searchQuery}"
                   </td>
                 </tr>
