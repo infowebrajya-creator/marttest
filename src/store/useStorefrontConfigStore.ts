@@ -63,6 +63,14 @@ export const DEFAULT_STOREFRONT_CONFIG: StorefrontConfig = {
   handlingCharge: 0,
   minOrderAmount: 0,
   codEnabled: true,
+  geofenceEnabled: true,
+  showHeroBanner: true,
+  showPromoCards: true,
+  showCategoriesGrid: true,
+  enableOrderAgain: true,
+  showOutOfStockOnline: true,
+  enableIncomingOrderPopup: true,
+  enablePackerPartnerFlow: true,
   cancellationPolicy:
     'Orders cannot be cancelled once packed for delivery. Cash on Delivery is collected at your doorstep.',
   heroBanner: DEFAULT_HERO_BANNER,
@@ -118,6 +126,14 @@ function mapRemoteConfig(row: any): StorefrontConfig {
     handlingCharge: Number(row.handling_charge || 0),
     minOrderAmount: Number(row.min_order_amount || 0),
     codEnabled: row.cod_enabled !== false,
+    geofenceEnabled: row.geofence_enabled !== false,
+    showHeroBanner: row.show_hero_banner !== false,
+    showPromoCards: row.show_promo_cards !== false,
+    showCategoriesGrid: row.show_categories_grid !== false,
+    enableOrderAgain: row.enable_order_again !== false,
+    showOutOfStockOnline: row.show_out_of_stock_online !== false,
+    enableIncomingOrderPopup: row.enable_incoming_order_popup !== false,
+    enablePackerPartnerFlow: row.enable_packer_partner_flow !== false,
     cancellationPolicy: String(row.cancellation_policy || DEFAULT_STOREFRONT_CONFIG.cancellationPolicy),
     heroBanner: row.hero_banner
       ? { ...DEFAULT_HERO_BANNER, ...row.hero_banner }
@@ -218,6 +234,14 @@ export const useStorefrontConfigStore = create<StorefrontConfigState>((set, get)
         handling_charge: next.handlingCharge,
         min_order_amount: next.minOrderAmount,
         cod_enabled: next.codEnabled,
+        geofence_enabled: next.geofenceEnabled !== false,
+        show_hero_banner: next.showHeroBanner !== false,
+        show_promo_cards: next.showPromoCards !== false,
+        show_categories_grid: next.showCategoriesGrid !== false,
+        enable_order_again: next.enableOrderAgain !== false,
+        show_out_of_stock_online: next.showOutOfStockOnline !== false,
+        enable_incoming_order_popup: next.enableIncomingOrderPopup !== false,
+        enable_packer_partner_flow: next.enablePackerPartnerFlow !== false,
         cancellation_policy: next.cancellationPolicy,
         hero_banner: next.heroBanner,
         promo_cards: next.promoCards,
@@ -231,8 +255,28 @@ export const useStorefrontConfigStore = create<StorefrontConfigState>((set, get)
         .from('storefront_config')
         .upsert(payload, { onConflict: 'id' });
 
-      if (error && (error.message.includes('store_lat') || error.message.includes('service_radius_km') || error.message.includes('schema cache'))) {
-        const { store_lat: _slat, store_lng: _slng, service_radius_km: _srk, ...legacyPayload } = payload;
+      if (
+        error &&
+        (error.message.includes('store_lat') ||
+          error.message.includes('service_radius_km') ||
+          error.message.includes('geofence_enabled') ||
+          error.message.includes('show_hero_banner') ||
+          error.message.includes('schema cache'))
+      ) {
+        const {
+          store_lat: _slat,
+          store_lng: _slng,
+          service_radius_km: _srk,
+          geofence_enabled: _ge,
+          show_hero_banner: _shb,
+          show_promo_cards: _spc,
+          show_categories_grid: _scg,
+          enable_order_again: _eoa,
+          show_out_of_stock_online: _soos,
+          enable_incoming_order_popup: _eiop,
+          enable_packer_partner_flow: _eppf,
+          ...legacyPayload
+        } = payload;
         const retry = await client
           .from('storefront_config')
           .upsert(legacyPayload, { onConflict: 'id' });

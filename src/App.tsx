@@ -25,6 +25,7 @@ import { useBillingStore } from './store/useBillingStore';
 import { useSettingsStore } from './store/useSettingsStore';
 import { useChatbotStore } from './store/useChatbotStore';
 import { useOnlineOrderStore } from './store/useOnlineOrderStore';
+import { useStorefrontConfigStore } from './store/useStorefrontConfigStore';
 import { playCashChime } from './utils/audio';
 import { initializeRealtimeLiveSync, updateRealtimePresence, useRealtimeStore } from './lib/realtimeSync';
 import { getSupabaseClient } from './lib/supabase';
@@ -259,9 +260,12 @@ export function App() {
       .channel('pos_online_orders_feed')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'online_orders' }, async (payload: any) => {
         await loadOnlineOrders();
-        playCashChime();
-        if (payload?.new?.id) {
-          setIncomingOrderPopupId(String(payload.new.id));
+        const allowPopup = useStorefrontConfigStore.getState().config.enableIncomingOrderPopup !== false;
+        if (allowPopup) {
+          playCashChime();
+          if (payload?.new?.id) {
+            setIncomingOrderPopupId(String(payload.new.id));
+          }
         }
         const num = payload?.new?.order_number || 'New Order';
         const cname = payload?.new?.customer_name || 'Online Customer';

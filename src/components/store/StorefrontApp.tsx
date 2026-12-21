@@ -187,6 +187,9 @@ export const StorefrontApp: React.FC = () => {
   });
 
   const currentServiceability = useMemo(() => {
+    if (config.geofenceEnabled === false) {
+      return { serviceable: true, reason: `Delivering across ${config.defaultCity || 'all areas'}` };
+    }
     return checkLocationServiceability({
       lat: locationGeo.lat,
       lng: locationGeo.lng,
@@ -408,13 +411,20 @@ export const StorefrontApp: React.FC = () => {
 
   const getEffectivePrice = (p: Product) => p.onlinePrice ?? p.saleRate;
 
+  const visibleProducts = useMemo(() => {
+    if (config.showOutOfStockOnline === false) {
+      return products.filter((p) => p.stockQty > 0);
+    }
+    return products;
+  }, [products, config.showOutOfStockOnline]);
+
   const categoryProducts = useMemo(() => {
     let base =
       selectedCategory === 'All'
-        ? products
+        ? visibleProducts
         : selectedCategory === '__previously_bought__'
         ? previouslyBoughtProducts
-        : products.filter((p) => p.category === selectedCategory);
+        : visibleProducts.filter((p) => p.category === selectedCategory);
 
     if (categoryFilter === 'in_stock') {
       base = base.filter((p) => p.stockQty > 0);
@@ -513,19 +523,21 @@ export const StorefrontApp: React.FC = () => {
       await saveAddress({ ...newAddress, isDefault: addresses.length === 0 });
     }
 
-    const addressGeoCheck = checkLocationServiceability({
-      lat: finalAddress.lat,
-      lng: finalAddress.lng,
-      pincode: finalAddress.pincode,
-      areaText: `${finalAddress.addressLine1} ${finalAddress.landmark || ''} ${finalAddress.city}`,
-      storeLat: config.storeLat,
-      storeLng: config.storeLng,
-      radiusKm: config.serviceRadiusKm,
-      allowedPincodes: config.serviceablePincodes,
-    });
-    if (!addressGeoCheck.serviceable) {
-      showToast(addressGeoCheck.reason, 'error');
-      return;
+    if (config.geofenceEnabled !== false) {
+      const addressGeoCheck = checkLocationServiceability({
+        lat: finalAddress.lat,
+        lng: finalAddress.lng,
+        pincode: finalAddress.pincode,
+        areaText: `${finalAddress.addressLine1} ${finalAddress.landmark || ''} ${finalAddress.city}`,
+        storeLat: config.storeLat,
+        storeLng: config.storeLng,
+        radiusKm: config.serviceRadiusKm,
+        allowedPincodes: config.serviceablePincodes,
+      });
+      if (!addressGeoCheck.serviceable) {
+        showToast(addressGeoCheck.reason, 'error');
+        return;
+      }
     }
 
     setPlacingOrder(true);
@@ -741,7 +753,7 @@ export const StorefrontApp: React.FC = () => {
             )}
           </div>
 
-          {(view === 'home' || view === 'categories_tab') && categories.length > 0 && (
+          {(view === 'home' || view === 'categories_tab') && config.showCategoriesGrid !== false && categories.length > 0 && (
             <div className="flex items-center gap-4 overflow-x-auto no-scrollbar pt-0.5 border-t border-[#14181F]/6">
               <button
                 type="button"
@@ -998,6 +1010,7 @@ export const StorefrontApp: React.FC = () => {
               </div>
             )}
 
+            {config.showHeroBanner !== false && (
             <section className="rounded-2xl bg-[#F2F5EF] border border-[#14181F]/8 overflow-hidden grid grid-cols-1 md:grid-cols-12 items-center">
               <div className="md:col-span-7 p-6 md:p-10 space-y-4">
                 <div className="inline-flex items-center gap-2 text-xs font-medium text-[#0C831F]">
@@ -1031,9 +1044,10 @@ export const StorefrontApp: React.FC = () => {
                 />
               </div>
             </section>
+            )}
 
             {/* Quick Aisles Row (POS Controlled) */}
-            {config.promoCards.length > 0 && (
+            {config.showPromoCards !== false && config.promoCards.length > 0 && (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {config.promoCards.map((card) => (
                   <div
@@ -1060,7 +1074,7 @@ export const StorefrontApp: React.FC = () => {
             )}
 
             {/* Category Tile Grid */}
-            {categories.length > 0 && (
+            {config.showCategoriesGrid !== false && categories.length > 0 && (
               <section className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h2 className="text-lg font-semibold text-[#14181F]">Shop by category</h2>
@@ -1133,7 +1147,7 @@ export const StorefrontApp: React.FC = () => {
                   </button>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-3">
-                  {products.slice(0, 18).map(renderProductCard)}
+                  {visibleProducts.slice(0, 18).map(renderProductCard)}
                 </div>
               </section>
             )}
@@ -2333,39 +2347,43 @@ export const StorefrontApp: React.FC = () => {
             </button>
           )}
 
-          <nav className="pointer-events-auto bg-white/95 backdrop-blur-md border border-[#14181F]/10 rounded-full shadow-xl px-2 py-1.5 grid grid-cols-3 gap-1">
+          <nav className="pointer-events-auto bg-white/95 backdrop-blur-md border border-[#14181F]/10 rounded-full shadow-xl px-2 py-1.5 flex items-center justify-around gap-1">
             <button
               type="button"
               onClick={() => setView('home')}
-              className={`py-1.5 rounded-full flex flex-col items-center gap-0.5 text-[11px] cursor-pointer ${
+              className={`flex-1 py-1.5 rounded-full flex flex-col items-center gap-0.5 text-[11px] cursor-pointer ${
                 view === 'home' ? 'bg-[#F3F5F8] text-[#14181F] font-semibold' : 'text-[#14181F]/60 font-medium'
               }`}
             >
               <Home className="w-4 h-4" strokeWidth={1.75} />
               <span>Home</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setView('order_again')}
-              className={`py-1.5 rounded-full flex flex-col items-center gap-0.5 text-[11px] cursor-pointer ${
-                view === 'order_again' ? 'bg-[#F3F5F8] text-[#14181F] font-semibold' : 'text-[#14181F]/60 font-medium'
-              }`}
-            >
-              <RotateCcw className="w-4 h-4" strokeWidth={1.75} />
-              <span>Order Again</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setView('categories_tab')}
-              className={`py-1.5 rounded-full flex flex-col items-center gap-0.5 text-[11px] cursor-pointer ${
-                view === 'categories_tab' || view === 'category'
-                  ? 'bg-[#F3F5F8] text-[#14181F] font-semibold'
-                  : 'text-[#14181F]/60 font-medium'
-              }`}
-            >
-              <LayoutGrid className="w-4 h-4" strokeWidth={1.75} />
-              <span>Categories</span>
-            </button>
+            {config.enableOrderAgain !== false && (
+              <button
+                type="button"
+                onClick={() => setView('order_again')}
+                className={`flex-1 py-1.5 rounded-full flex flex-col items-center gap-0.5 text-[11px] cursor-pointer ${
+                  view === 'order_again' ? 'bg-[#F3F5F8] text-[#14181F] font-semibold' : 'text-[#14181F]/60 font-medium'
+                }`}
+              >
+                <RotateCcw className="w-4 h-4" strokeWidth={1.75} />
+                <span>Order Again</span>
+              </button>
+            )}
+            {config.showCategoriesGrid !== false && (
+              <button
+                type="button"
+                onClick={() => setView('categories_tab')}
+                className={`flex-1 py-1.5 rounded-full flex flex-col items-center gap-0.5 text-[11px] cursor-pointer ${
+                  view === 'categories_tab' || view === 'category'
+                    ? 'bg-[#F3F5F8] text-[#14181F] font-semibold'
+                    : 'text-[#14181F]/60 font-medium'
+                }`}
+              >
+                <LayoutGrid className="w-4 h-4" strokeWidth={1.75} />
+                <span>Categories</span>
+              </button>
+            )}
           </nav>
         </div>
       )}

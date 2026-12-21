@@ -422,18 +422,26 @@ export const useStorefrontStore = create<StorefrontState>((set, get) => ({
     if (cart.length === 0) return { success: false, error: 'Your cart is empty' };
 
     const storeConfig = useStorefrontConfigStore.getState().config;
-    const geo = checkLocationServiceability({
-      lat: address.lat,
-      lng: address.lng,
-      pincode: address.pincode,
-      areaText: `${address.addressLine1 || ''} ${address.landmark || ''} ${address.city || ''}`,
-      storeLat: storeConfig.storeLat,
-      storeLng: storeConfig.storeLng,
-      radiusKm: storeConfig.serviceRadiusKm,
-      allowedPincodes: storeConfig.serviceablePincodes,
-    });
-    if (!geo.serviceable) {
-      return { success: false, error: geo.reason };
+    if (storeConfig.isStoreOpen === false) {
+      return { success: false, error: storeConfig.closedMessage || 'Store is currently closed' };
+    }
+    if (storeConfig.codEnabled === false) {
+      return { success: false, error: 'Cash on Delivery checkout is currently turned off by the store' };
+    }
+    if (storeConfig.geofenceEnabled !== false) {
+      const geo = checkLocationServiceability({
+        lat: address.lat,
+        lng: address.lng,
+        pincode: address.pincode,
+        areaText: `${address.addressLine1 || ''} ${address.landmark || ''} ${address.city || ''}`,
+        storeLat: storeConfig.storeLat,
+        storeLng: storeConfig.storeLng,
+        radiusKm: storeConfig.serviceRadiusKm,
+        allowedPincodes: storeConfig.serviceablePincodes,
+      });
+      if (!geo.serviceable) {
+        return { success: false, error: geo.reason };
+      }
     }
 
     try {

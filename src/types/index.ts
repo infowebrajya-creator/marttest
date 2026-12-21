@@ -639,6 +639,14 @@ export interface StorefrontConfig {
   handlingCharge: number;
   minOrderAmount: number;
   codEnabled: boolean;
+  geofenceEnabled?: boolean;
+  showHeroBanner?: boolean;
+  showPromoCards?: boolean;
+  showCategoriesGrid?: boolean;
+  enableOrderAgain?: boolean;
+  showOutOfStockOnline?: boolean;
+  enableIncomingOrderPopup?: boolean;
+  enablePackerPartnerFlow?: boolean;
   cancellationPolicy: string;
   heroBanner: StorefrontHeroBanner;
   promoCards: StorefrontPromoCard[];

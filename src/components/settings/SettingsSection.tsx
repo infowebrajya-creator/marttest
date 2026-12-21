@@ -13,6 +13,7 @@ import { getSupabaseClient } from '../../lib/supabase';
 import { hashPassword, constantTimeEqual } from '../../utils/sanitize';
 import { BarcodeGeneratorModal } from '../products/BarcodeGeneratorModal';
 import { useSettingsStore } from '../../store/useSettingsStore';
+import { useStorefrontConfigStore } from '../../store/useStorefrontConfigStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { exportMasterFullDataExcel, importMasterFullDataExcel } from '../../lib/exportProcessor';
 import { useProductStore } from '../../store/useProductStore';
@@ -55,7 +56,12 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
   const { syncWithSupabase: syncProducts } = useProductStore();
   const { syncInvoicesWithSupabase: syncInvoices } = useSalesStore();
 
-  const [activeTab, setActiveTab] = useState<'general' | 'staff' | 'shop' | 'billing' | 'print' | 'hardware' | 'backup' | 'sound' | 'ai' | 'shortcuts' | null>(null);
+  const [activeTab, setActiveTab] = useState<'general' | 'online_store' | 'staff' | 'shop' | 'billing' | 'print' | 'hardware' | 'backup' | 'sound' | 'ai' | 'shortcuts' | null>(null);
+  const { config: storeConfig, loadConfig: loadStoreConfig, saveConfig: saveStoreConfig } = useStorefrontConfigStore();
+
+  useEffect(() => {
+    void loadStoreConfig();
+  }, [loadStoreConfig]);
   const [soundOn, setSoundOn] = useState<boolean>(() => isSoundEnabled());
   const [isSetPinModalOpen, setIsSetPinModalOpen] = useState(false);
   const [currentPinInput, setCurrentPinInput] = useState('');
@@ -725,6 +731,14 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
       meta: 'All Toggles'
     },
     {
+      id: 'online_store' as const,
+      title: 'Online Store',
+      subtitle: 'Turn ON/OFF Storefront, COD, 5km Geofence, Banners, Categories, Order Again & Popups',
+      icon: <ShoppingBag className="w-5 h-5 text-[#0C831F]" />,
+      iconBg: 'bg-emerald-50 text-[#0C831F] border-emerald-200',
+      meta: storeConfig.isStoreOpen ? 'Store Live' : 'Closed'
+    },
+    {
       id: 'staff' as const,
       title: 'Staff & Roles (Admin Panel)',
       subtitle: 'Add & edit Manager, Salesperson, Cashier roles and control per-user permissions',
@@ -979,6 +993,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
             <div className="flex items-center gap-2">
               <span className="text-xs font-extrabold text-[#172B4D] uppercase tracking-wider flex items-center gap-1.5">
                 {activeTab === 'general' && <><Settings className="w-4 h-4 text-[#2563EB]" /> General Settings</>}
+                {activeTab === 'online_store' && <><ShoppingBag className="w-4 h-4 text-[#0C831F]" /> Online Store</>}
                 {activeTab === 'staff' && <><ShieldCheck className="w-4 h-4 text-[#7C3AED]" /> Staff & Roles (Admin Panel)</>}
                 {activeTab === 'shop' && <><Store className="w-4 h-4 text-[#2563EB]" /> Shop Profile</>}
                 {activeTab === 'billing' && <><Receipt className="w-4 h-4 text-[#16A34A]" /> Invoice & Tax Modes</>}
@@ -1309,6 +1324,130 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                   <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#2563EB]"></div>
                 </label>
               </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'online_store' && (
+          <div className="max-w-3xl space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+              <div>
+                <h3 className="text-sm font-semibold text-[#0F172A]">
+                  Online Store — ON / OFF Feature Controls
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Toggle any e-commerce storefront, checkout, geofence, or fulfillment feature on or off in real time.
+                </p>
+              </div>
+              <a
+                href="/store"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0C831F] hover:bg-[#0A6C19] text-white text-xs font-medium"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                Open Storefront
+              </a>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
+              {([
+                {
+                  key: 'isStoreOpen',
+                  title: 'Store Live / Open',
+                  desc: 'Master switch for /store. When OFF, customers see your closed message and cannot place orders.',
+                  checked: storeConfig.isStoreOpen !== false,
+                },
+                {
+                  key: 'codEnabled',
+                  title: 'Cash on Delivery (COD) Checkout',
+                  desc: 'Allow customers to place Cash on Delivery orders from the online storefront.',
+                  checked: storeConfig.codEnabled !== false,
+                },
+                {
+                  key: 'geofenceEnabled',
+                  title: '5 km Vasudev Nagar Geofence',
+                  desc: 'Restrict online orders to the configured Vasudev Nagar, Nagpur 5 km radius & allowed pincodes.',
+                  checked: storeConfig.geofenceEnabled !== false,
+                },
+                {
+                  key: 'showHeroBanner',
+                  title: 'Hero Banner Section',
+                  desc: 'Show the top Hero Banner and editorial grocery visual on the storefront home page.',
+                  checked: storeConfig.showHeroBanner !== false,
+                },
+                {
+                  key: 'showPromoCards',
+                  title: 'Quick Aisles / Promo Cards',
+                  desc: 'Show the 3 promo cards row below the Hero Banner on the storefront.',
+                  checked: storeConfig.showPromoCards !== false,
+                },
+                {
+                  key: 'showCategoriesGrid',
+                  title: 'Shop by Category Grid & Strip',
+                  desc: 'Show category tiles on Home, the quick category strip on mobile, and the Categories tab.',
+                  checked: storeConfig.showCategoriesGrid !== false,
+                },
+                {
+                  key: 'enableOrderAgain',
+                  title: 'Order Again Tab & 1-Tap Reorder',
+                  desc: 'Show the Order Again bottom-nav tab and 1-tap Reorder buttons on past orders.',
+                  checked: storeConfig.enableOrderAgain !== false,
+                },
+                {
+                  key: 'showOutOfStockOnline',
+                  title: 'Show Out-of-Stock Products',
+                  desc: 'When ON, 0-stock items appear as "Sold out"; when OFF, they are hidden from /store.',
+                  checked: storeConfig.showOutOfStockOnline !== false,
+                },
+                {
+                  key: 'enableIncomingOrderPopup',
+                  title: 'Incoming Order POS Popup & Chime',
+                  desc: 'Show real-time popup alert and play sound chime in POS when a new online order arrives.',
+                  checked: storeConfig.enableIncomingOrderPopup !== false,
+                },
+                {
+                  key: 'enablePackerPartnerFlow',
+                  title: 'Packer & Delivery Partner Workflow',
+                  desc: 'Enable Packer Station & Delivery Partner assignment workflow for online orders.',
+                  checked: storeConfig.enablePackerPartnerFlow !== false,
+                },
+              ] as const).map((item) => (
+                <div key={item.key} className="p-4 flex items-center justify-between gap-4 hover:bg-slate-50/70">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold text-[#0F172A]">{item.title}</span>
+                      <span
+                        className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
+                          item.checked
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : 'bg-slate-100 text-slate-600 border border-slate-200'
+                        }`}
+                      >
+                        {item.checked ? 'ON' : 'OFF'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 mt-0.5">{item.desc}</p>
+                  </div>
+                  <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={item.checked}
+                      onChange={async (e) => {
+                        const nextVal = e.target.checked;
+                        const res = await saveStoreConfig({ [item.key]: nextVal });
+                        if (res.success) {
+                          onToast('success', `${item.title} ${nextVal ? 'Enabled' : 'Disabled'}`);
+                        } else {
+                          onToast('error', 'Failed to Save', res.error || 'Could not update setting');
+                        }
+                      }}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#0C831F]"></div>
+                  </label>
+                </div>
+              ))}
             </div>
           </div>
         )}
