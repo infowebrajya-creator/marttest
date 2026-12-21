@@ -1340,7 +1340,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                 </p>
               </div>
               <a
-                href="/store"
+                href="/"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0C831F] hover:bg-[#0A6C19] text-white text-xs font-medium"

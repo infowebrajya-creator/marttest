@@ -349,7 +349,7 @@ export const OrdersSection: React.FC<OrdersSectionProps> = ({ onToast, onOrderAc
             Refresh
           </button>
           <a
-            href="/store"
+            href="/"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-[#0C831F] hover:bg-[#0a6d19] text-white"

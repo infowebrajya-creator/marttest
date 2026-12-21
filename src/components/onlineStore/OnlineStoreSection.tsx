@@ -223,13 +223,13 @@ export const OnlineStoreSection: React.FC<OnlineStoreSectionProps> = ({ onToast,
           </button>
 
           <a
-            href="/store"
+            href="/"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#0C831F] hover:bg-[#096b19] text-white shadow-xs"
           >
             <ExternalLink className="w-3.5 h-3.5" />
-            Open Storefront (/store)
+            Open Storefront (/)
           </a>
         </div>
       </div>

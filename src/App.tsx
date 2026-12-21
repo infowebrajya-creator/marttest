@@ -658,8 +658,12 @@ export function App() {
     setToasts((prev) => [...prev.slice(-2), { id, type, title, description }]);
   };
 
-  // Dedicated standalone apps for Packer (picker) and Delivery Partner (delivery_partner)
-  if (user?.role === 'picker') {
+  // Dedicated standalone apps for Packer (/packer or picker role) and Delivery Partner (/partner or delivery_partner role)
+  const currentPath = typeof window !== 'undefined' ? window.location.pathname : '/';
+  const isPackerPath = currentPath.startsWith('/packer');
+  const isPartnerPath = currentPath.startsWith('/partner');
+
+  if (user?.role === 'picker' || (isPackerPath && user?.role !== 'delivery_partner')) {
     return (
       <Suspense fallback={<div className="min-h-screen bg-[#F4F6FB] flex items-center justify-center font-bold text-[#10213F]">Loading Packer Station...</div>}>
         <PickerPortalSection
@@ -673,7 +677,7 @@ export function App() {
     );
   }
 
-  if (user?.role === 'delivery_partner') {
+  if (user?.role === 'delivery_partner' || isPartnerPath) {
     return (
       <Suspense fallback={<div className="min-h-screen bg-[#F4F6FB] flex items-center justify-center font-bold text-[#10213F]">Loading Delivery Partner App...</div>}>
         <DeliveryPartnerPortalSection

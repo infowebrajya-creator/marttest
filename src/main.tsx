@@ -7,9 +7,26 @@ import { ErrorBoundary } from './components/common/ErrorBoundary.tsx'
 const StorefrontApp = lazy(() =>
   import('./components/store/StorefrontApp.tsx').then((m) => ({ default: m.StorefrontApp }))
 );
-const isStorefrontRoute =
-  typeof window !== 'undefined' &&
-  (window.location.pathname.startsWith('/store') || window.location.hash === '#store');
+const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
+const hash = typeof window !== 'undefined' ? window.location.hash : '';
+const isPosOrPortalPath =
+  pathname.startsWith('/pos') ||
+  pathname.startsWith('/partner') ||
+  pathname.startsWith('/packer') ||
+  [
+    '#billing',
+    '#products',
+    '#inventory',
+    '#customers',
+    '#sales',
+    '#orders',
+    '#onlineStore',
+    '#pickerPortal',
+    '#deliveryPortal',
+    '#promotions',
+    '#settings',
+  ].includes(hash);
+const isStorefrontRoute = !isPosOrPortalPath;
 
 // Guarantee offline local database persistence against browser auto-eviction
 if (typeof navigator !== 'undefined' && navigator.storage && navigator.storage.persist) {
