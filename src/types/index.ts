@@ -260,6 +260,7 @@ export interface BillingSettings {
   whatsappPdfStyle: WhatsAppPdfStyle;
   quickSearchAdd?: boolean;
   restrictZeroStockBilling?: boolean;
+  requireCustomerForBilling?: boolean;
   updateSpFromSalesCart?: boolean;
   pinLockEnabled?: boolean;
   adminPinHash?: string;

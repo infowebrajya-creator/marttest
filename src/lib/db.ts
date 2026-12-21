@@ -151,6 +151,7 @@ export const DEFAULT_BILLING_SETTINGS: BillingSettings = {
   whatsappPdfStyle: 'a5',
   quickSearchAdd: true,
   restrictZeroStockBilling: false,
+  requireCustomerForBilling: true,
   updateSpFromSalesCart: false,
   pinLockEnabled: false,
   adminPinHash: '',

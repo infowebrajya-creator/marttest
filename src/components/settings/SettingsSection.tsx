@@ -1107,6 +1107,14 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
 
               {[
                 {
+                  key: 'requireCustomerForBilling' as const,
+                  title: 'Require Customer Details to Save Bill',
+                  desc: 'Require Customer Name and 10-digit Mobile Number before saving or printing any invoice.',
+                  checked: billingForm.requireCustomerForBilling !== false,
+                  onLabel: 'ON',
+                  offLabel: 'OFF'
+                },
+                {
                   key: 'restrictZeroStockBilling' as const,
                   title: 'Restrict Zero Stock Billing',
                   desc: 'Block adding or billing products with 0 or insufficient stock in POS.',
