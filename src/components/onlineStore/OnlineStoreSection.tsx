@@ -43,6 +43,7 @@ export const OnlineStoreSection: React.FC<OnlineStoreSectionProps> = ({ onToast,
   const [visibilityFilter, setVisibilityFilter] = useState<'all' | 'published' | 'hidden'>('all');
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [isBulkUpdating, setIsBulkUpdating] = useState(false);
   const [visibleLimit, setVisibleLimit] = useState(100);
 
   useEffect(() => {
@@ -107,18 +108,49 @@ export const OnlineStoreSection: React.FC<OnlineStoreSectionProps> = ({ onToast,
     onToast('info', next ? 'Marked as Featured' : 'Removed from Featured', product.name);
   };
 
-  const handleBulkPublish = async (showOnline: boolean) => {
-    const ids = Array.from(selectedIds);
-    if (ids.length === 0) return;
-    for (const id of ids) {
-      await updateProduct(id, { showOnline });
+  const handleBulkPublish = async (showOnline: boolean, targetIds?: string[]) => {
+    const ids = targetIds ?? Array.from(selectedIds);
+    if (ids.length === 0 || isBulkUpdating) return;
+    setIsBulkUpdating(true);
+    try {
+      const now = new Date().toISOString();
+      const idSet = new Set(ids);
+      const toUpdate = products
+        .filter((p) => idSet.has(p.id) && Boolean(p.showOnline) !== showOnline)
+        .map((p) => ({ ...p, showOnline, updatedAt: now }));
+
+      if (toUpdate.length > 0) {
+        await db.products.bulkPut(toUpdate);
+        useProductStore.setState((state) => ({
+          products: state.products.map((p) => (idSet.has(p.id) ? { ...p, showOnline, updatedAt: now } : p)),
+        }));
+
+        const client = getSupabaseClient();
+        if (client) {
+          if (ids.length >= activeProducts.length) {
+            await client.from('products').update({ show_online: showOnline, updated_at: now }).eq('is_active', true);
+          } else {
+            for (let i = 0; i < ids.length; i += 500) {
+              await client
+                .from('products')
+                .update({ show_online: showOnline, updated_at: now })
+                .in('id', ids.slice(i, i + 500));
+            }
+          }
+        }
+      }
+
+      setSelectedIds(new Set());
+      onToast(
+        'success',
+        showOnline ? `Published ${ids.length} products` : `Hidden ${ids.length} products`,
+        'Storefront catalog updated instantly'
+      );
+    } catch (err: any) {
+      onToast('error', 'Bulk Update Failed', err?.message || 'Could not update products');
+    } finally {
+      setIsBulkUpdating(false);
     }
-    setSelectedIds(new Set());
-    onToast(
-      'success',
-      showOnline ? `Published ${ids.length} products` : `Hidden ${ids.length} products`,
-      'Storefront catalog updated'
-    );
   };
 
   const handleCancelAllOnline = async () => {
@@ -379,11 +411,23 @@ export const OnlineStoreSection: React.FC<OnlineStoreSectionProps> = ({ onToast,
                   <th className="px-3 py-2.5 text-center">
                     <div className="inline-flex items-center gap-1.5 justify-center">
                       <span>Show on Store</span>
+                      {publishedCount < activeProducts.length && (
+                        <button
+                          type="button"
+                          disabled={isBulkUpdating}
+                          onClick={() => void handleBulkPublish(true, activeProducts.map((p) => p.id))}
+                          className="px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-[#0C831F] border border-emerald-200 text-[10px] font-bold cursor-pointer disabled:opacity-50"
+                          title="Turn ON all active products in 1 click"
+                        >
+                          {isBulkUpdating ? 'Updating...' : 'Show All'}
+                        </button>
+                      )}
                       {publishedCount > 0 && (
                         <button
                           type="button"
+                          disabled={isBulkUpdating}
                           onClick={() => void handleCancelAllOnline()}
-                          className="px-2 py-0.5 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold cursor-pointer"
+                          className="px-2 py-0.5 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold cursor-pointer disabled:opacity-50"
                           title="Turn OFF all published products"
                         >
                           Cancel All
