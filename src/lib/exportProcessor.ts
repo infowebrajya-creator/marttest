@@ -2,6 +2,13 @@ import type { Product, Invoice, StockMovement, ProductBatch, ProductSerial, Cust
 import { db } from './db';
 import { getSupabaseClient } from './supabase';
 import { logComplianceEvent } from './auditLogger';
+import {
+  upsertInChunks,
+  mapProductToCloud,
+  mapCustomerToCloud,
+  mapSupplierToCloud,
+  mapBatchToCloud,
+} from './supabaseSyncHelper';
 import * as XLSX from 'xlsx';
 
 function triggerDownload(csvContent: string, filename: string) {
@@ -510,6 +517,7 @@ export async function importMasterFullDataExcel(
   let batchesCount = 0;
   let suppliersCount = 0;
   let expensesCount = 0;
+  const cloudErrors: string[] = [];
 
   const prodSheet = wb.Sheets['Products Catalog'];
   if (prodSheet) {
@@ -544,28 +552,8 @@ export async function importMasterFullDataExcel(
     if (valid.length > 0) {
       await db.products.bulkPut(valid);
       if (client) {
-        await client.from('products').upsert(
-          valid.map((p) => ({
-            id: p.id,
-            sku: p.sku,
-            barcode: p.barcode || null,
-            name: p.name,
-            category: p.category,
-            pack_info: p.packInfo,
-            unit: p.unit,
-            hsn_code: p.hsnCode,
-            gst_rate: p.gstRate,
-            tax_type: p.taxType,
-            mrp: p.mrp,
-            purchase_rate: p.purchaseRate,
-            sale_rate: p.saleRate,
-            stock_qty: p.stockQty,
-            min_stock_level: p.minStockLevel,
-            is_active: p.isActive,
-            updated_at: now,
-          })),
-          { onConflict: 'id' }
-        );
+        const res = await upsertInChunks(client, 'products', valid.map((p) => mapProductToCloud(p, now)));
+        if (res.error) cloudErrors.push(res.error);
       }
       productsCount = valid.length;
     }
@@ -592,6 +580,10 @@ export async function importMasterFullDataExcel(
       }));
     if (valid.length > 0) {
       await db.customers.bulkPut(valid);
+      if (client) {
+        const res = await upsertInChunks(client, 'customers', valid.map((c) => mapCustomerToCloud(c, now)));
+        if (res.error) cloudErrors.push(res.error);
+      }
       customersCount = valid.length;
     }
   }
@@ -617,6 +609,10 @@ export async function importMasterFullDataExcel(
       }));
     if (valid.length > 0) {
       await db.productBatches.bulkPut(valid);
+      if (client) {
+        const res = await upsertInChunks(client, 'product_batches', valid.map((b) => mapBatchToCloud(b, now)));
+        if (res.error) cloudErrors.push(res.error);
+      }
       batchesCount = valid.length;
     }
   }
@@ -640,17 +636,8 @@ export async function importMasterFullDataExcel(
     if (valid.length > 0) {
       await db.suppliers.bulkPut(valid);
       if (client) {
-        await client.from('suppliers').upsert(
-          valid.map((s) => ({
-            id: s.id,
-            name: s.name,
-            mobile: s.mobile || null,
-            gstin: s.gstin || null,
-            address: s.address || null,
-            updated_at: now,
-          })),
-          { onConflict: 'id' }
-        );
+        const res = await upsertInChunks(client, 'suppliers', valid.map((s) => mapSupplierToCloud(s, now)));
+        if (res.error) cloudErrors.push(res.error);
       }
       suppliersCount = valid.length;
     }
@@ -679,6 +666,21 @@ export async function importMasterFullDataExcel(
     }
   }
 
+  try {
+    const [{ useProductStore }, { useCustomerStore }, { useBatchStore }] = await Promise.all([
+      import('../store/useProductStore'),
+      import('../store/useCustomerStore'),
+      import('../store/useBatchStore'),
+    ]);
+    await Promise.all([
+      useProductStore.getState().loadProducts(true),
+      useCustomerStore.getState().loadCustomers(),
+      useBatchStore.getState().loadBatches(),
+    ]);
+  } catch {
+    // Store refresh fallback
+  }
+
   await logComplianceEvent({
     action: 'MASTER_DATA_IMPORT',
     recordId: file.name,
@@ -687,6 +689,20 @@ export async function importMasterFullDataExcel(
     userRole: actor?.role || 'admin',
     reasonNote: `Imported ${productsCount} products, ${customersCount} customers, ${batchesCount} batches, ${suppliersCount} suppliers, ${expensesCount} expenses`,
   });
+
+  if (cloudErrors.length > 0) {
+    return {
+      success: false,
+      counts: {
+        products: productsCount,
+        customers: customersCount,
+        batches: batchesCount,
+        suppliers: suppliersCount,
+        expenses: expensesCount,
+      },
+      message: `Saved locally, but Supabase sync had errors: ${cloudErrors.join(' | ')}`,
+    };
+  }
 
   return {
     success: true,
@@ -697,6 +713,6 @@ export async function importMasterFullDataExcel(
       suppliers: suppliersCount,
       expenses: expensesCount,
     },
-    message: `Imported ${productsCount} products, ${customersCount} customers, ${batchesCount} batches, ${suppliersCount} suppliers, ${expensesCount} expenses.`,
+    message: `Imported & synced ${productsCount} products, ${customersCount} customers, ${batchesCount} batches, ${suppliersCount} suppliers, ${expensesCount} expenses to Supabase.`,
   };
 }

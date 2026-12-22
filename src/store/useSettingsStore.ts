@@ -5,6 +5,16 @@ import { resetSupabaseClient, testSupabaseConnection, getSupabaseClient } from '
 import { useBillingStore } from './useBillingStore';
 import { usePurchaseStore } from './usePurchaseStore';
 import { setSoundEnabled } from '../utils/audio';
+import {
+  fetchAllCloudRows,
+  upsertInChunks,
+  mapProductToCloud,
+  mapCustomerToCloud,
+  mapSupplierToCloud,
+  mapBatchToCloud,
+  mapMovementToCloud,
+  mapInvoiceToCloud,
+} from '../lib/supabaseSyncHelper';
 
 function applyRuntimeSettingsFromBilling(b: BillingSettings) {
   useBillingStore.setState((prev) => ({
@@ -271,24 +281,124 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   },
 
   exportBackupJSON: async () => {
-    const products = await db.products.toArray();
-    const invoices = await db.invoices.toArray();
-    const stockMovements = await db.stockMovements.toArray();
-    const customers = await db.customers.toArray();
-    const suppliers = await db.suppliers.toArray();
-    const purchaseInvoices = await db.purchaseInvoices.toArray();
-    const settings = await db.keyValueSettings.toArray();
+    const [
+      localProducts,
+      localInvoices,
+      localMovements,
+      localCustomers,
+      localSuppliers,
+      localPurchases,
+      localBatches,
+      settings,
+    ] = await Promise.all([
+      db.products.toArray(),
+      db.invoices.toArray(),
+      db.stockMovements.toArray(),
+      db.customers.toArray(),
+      db.suppliers.toArray(),
+      db.purchaseInvoices.toArray(),
+      db.productBatches.toArray().catch(() => []),
+      db.keyValueSettings.toArray(),
+    ]);
+
+    let products = localProducts;
+    let customers = localCustomers;
+    let suppliers = localSuppliers;
+    let invoices = localInvoices;
+    let stockMovements = localMovements;
+    let productBatches = localBatches;
+
+    const client = getSupabaseClient();
+    if (client) {
+      try {
+        const [cloudProds, cloudCusts, cloudSups, cloudInvs, cloudMovs, cloudBatches] = await Promise.all([
+          fetchAllCloudRows(client, 'products'),
+          fetchAllCloudRows(client, 'customers'),
+          fetchAllCloudRows(client, 'suppliers'),
+          fetchAllCloudRows(client, 'invoices'),
+          fetchAllCloudRows(client, 'stock_movements'),
+          fetchAllCloudRows(client, 'product_batches'),
+        ]);
+        if (cloudProds.length > localProducts.length) {
+          products = cloudProds.map((r: any) => ({
+            id: r.id,
+            sku: r.sku || '',
+            barcode: r.barcode || '',
+            name: r.name || '',
+            category: r.category || 'UNCATEGORIZED',
+            packInfo: r.pack_info || '1*1',
+            unit: r.unit || 'Pcs',
+            hsnCode: r.hsn_code || '4820',
+            gstRate: Number(r.gst_rate ?? 12) as any,
+            taxType: r.tax_type || 'inclusive',
+            mrp: Number(r.mrp || 0),
+            purchaseRate: Number(r.purchase_rate || 0),
+            saleRate: Number(r.sale_rate || 0),
+            stockQty: Number(r.stock_qty || 0),
+            minStockLevel: Number(r.min_stock_level ?? 5),
+            isActive: r.is_active !== false,
+            showOnline: Boolean(r.show_online),
+            imageUrl: r.image_url || undefined,
+            createdAt: r.created_at || new Date().toISOString(),
+            updatedAt: r.updated_at || new Date().toISOString(),
+            synced: true,
+          }));
+        }
+        if (cloudCusts.length > localCustomers.length) {
+          customers = cloudCusts.map((r: any) => ({
+            id: r.id,
+            name: r.name || '',
+            mobile: r.mobile || '',
+            email: r.email || '',
+            gstin: r.gstin || '',
+            address: r.address || '',
+            city: r.city || '',
+            creditBalance: Number(r.credit_balance || 0),
+            walletBalance: Number(r.wallet_balance || 0),
+            isActive: r.is_active !== false,
+            createdAt: r.created_at || new Date().toISOString(),
+            updatedAt: r.updated_at || new Date().toISOString(),
+            synced: true,
+          }));
+        }
+        if (cloudSups.length > localSuppliers.length) {
+          suppliers = cloudSups.map((r: any) => ({
+            id: r.id,
+            name: r.name || '',
+            mobile: r.mobile || '',
+            gstin: r.gstin || '',
+            address: r.address || '',
+            balancePayable: 0,
+            createdAt: r.created_at || new Date().toISOString(),
+            updatedAt: r.updated_at || new Date().toISOString(),
+            synced: true,
+          }));
+        }
+        if (cloudInvs.length > localInvoices.length) {
+          invoices = cloudInvs as any;
+        }
+        if (cloudMovs.length > localMovements.length) {
+          stockMovements = cloudMovs as any;
+        }
+        if (cloudBatches.length > localBatches.length) {
+          productBatches = cloudBatches as any;
+        }
+      } catch {
+        // Fallback to local Dexie arrays
+      }
+    }
 
     const data = {
-      version: '2.0',
+      version: '2.1',
       exportedAt: new Date().toISOString(),
       products,
       invoices,
       stockMovements,
       customers,
       suppliers,
-      purchaseInvoices,
-      settings
+      purchaseInvoices: localPurchases,
+      productBatches,
+      settings,
     };
 
     return JSON.stringify(data, null, 2);
@@ -296,25 +406,122 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 
   importBackupJSON: async (jsonString) => {
     try {
-      const data = JSON.parse(jsonString);
-      if (!data.products || !Array.isArray(data.products)) {
-        return { success: false, message: 'Invalid backup file format: missing products catalog.' };
+      const parsed = JSON.parse(jsonString);
+      const data = Array.isArray(parsed) ? { products: parsed } : parsed;
+      const hasAnyTable =
+        Array.isArray(data.products) ||
+        Array.isArray(data.customers) ||
+        Array.isArray(data.suppliers) ||
+        Array.isArray(data.invoices) ||
+        Array.isArray(data.stockMovements) ||
+        Array.isArray(data.productBatches);
+
+      if (!hasAnyTable) {
+        return { success: false, message: 'Invalid backup file format: no recognizable tables found.' };
       }
 
-      await db.transaction('rw', [db.products, db.invoices, db.stockMovements, db.customers, db.suppliers, db.purchaseInvoices, db.keyValueSettings], async () => {
-        if (data.products?.length) await db.products.bulkPut(data.products);
-        if (data.invoices?.length) await db.invoices.bulkPut(data.invoices);
-        if (data.stockMovements?.length) await db.stockMovements.bulkPut(data.stockMovements);
-        if (data.customers?.length) await db.customers.bulkPut(data.customers);
-        if (data.suppliers?.length) await db.suppliers.bulkPut(data.suppliers);
-        if (data.purchaseInvoices?.length) await db.purchaseInvoices.bulkPut(data.purchaseInvoices);
-        if (data.settings?.length) await db.keyValueSettings.bulkPut(data.settings);
-      });
+      const now = new Date().toISOString();
+      const products = Array.isArray(data.products) ? data.products : [];
+      const customers = Array.isArray(data.customers) ? data.customers : [];
+      const suppliers = Array.isArray(data.suppliers) ? data.suppliers : [];
+      const invoices = Array.isArray(data.invoices) ? data.invoices : [];
+      const stockMovements = Array.isArray(data.stockMovements) ? data.stockMovements : [];
+      const purchaseInvoices = Array.isArray(data.purchaseInvoices) ? data.purchaseInvoices : [];
+      const productBatches = Array.isArray(data.productBatches) ? data.productBatches : [];
+      const settings = Array.isArray(data.settings) ? data.settings : [];
+
+      await db.transaction(
+        'rw',
+        [
+          db.products,
+          db.invoices,
+          db.stockMovements,
+          db.customers,
+          db.suppliers,
+          db.purchaseInvoices,
+          db.productBatches,
+          db.keyValueSettings,
+        ],
+        async () => {
+          if (products.length) await db.products.bulkPut(products);
+          if (invoices.length) await db.invoices.bulkPut(invoices);
+          if (stockMovements.length) await db.stockMovements.bulkPut(stockMovements);
+          if (customers.length) await db.customers.bulkPut(customers);
+          if (suppliers.length) await db.suppliers.bulkPut(suppliers);
+          if (purchaseInvoices.length) await db.purchaseInvoices.bulkPut(purchaseInvoices);
+          if (productBatches.length) await db.productBatches.bulkPut(productBatches);
+          if (settings.length) await db.keyValueSettings.bulkPut(settings);
+        }
+      );
+
+      // Push imported records directly to Supabase Cloud in 200-row chunks
+      const client = getSupabaseClient();
+      const cloudErrors: string[] = [];
+      let cloudSyncedCount = 0;
+
+      if (client) {
+        const tasks: Promise<{ count: number; error?: string }>[] = [];
+        if (products.length) {
+          tasks.push(upsertInChunks(client, 'products', products.map((p: any) => mapProductToCloud(p, now))));
+        }
+        if (customers.length) {
+          tasks.push(upsertInChunks(client, 'customers', customers.map((c: any) => mapCustomerToCloud(c, now))));
+        }
+        if (suppliers.length) {
+          tasks.push(upsertInChunks(client, 'suppliers', suppliers.map((s: any) => mapSupplierToCloud(s, now))));
+        }
+        if (productBatches.length) {
+          tasks.push(upsertInChunks(client, 'product_batches', productBatches.map((b: any) => mapBatchToCloud(b, now))));
+        }
+        if (invoices.length) {
+          tasks.push(upsertInChunks(client, 'invoices', invoices.map((inv: any) => mapInvoiceToCloud(inv, now))));
+        }
+        if (stockMovements.length) {
+          tasks.push(upsertInChunks(client, 'stock_movements', stockMovements.map((m: any) => mapMovementToCloud(m, now))));
+        }
+
+        const results = await Promise.all(tasks);
+        for (const r of results) {
+          cloudSyncedCount += r.count;
+          if (r.error) cloudErrors.push(r.error);
+        }
+      }
 
       await get().loadSettings();
-      return { 
-        success: true, 
-        message: `Imported backup successfully! (${data.products.length} products, ${data.invoices?.length || 0} bills, ${data.customers?.length || 0} customers restored).` 
+
+      // Refresh live Zustand stores so UI reflects restored & cloud-synced records
+      try {
+        const [{ useProductStore }, { useCustomerStore }, { useSalesStore }] = await Promise.all([
+          import('./useProductStore'),
+          import('./useCustomerStore'),
+          import('./useSalesStore'),
+        ]);
+        await Promise.all([
+          useProductStore.getState().loadProducts(true),
+          useCustomerStore.getState().loadCustomers(),
+          useSalesStore.getState().loadInvoices(),
+        ]);
+      } catch {
+        // Store refresh fallback
+      }
+
+      if (!client) {
+        return {
+          success: true,
+          message: `Imported locally (${products.length} products, ${customers.length} customers, ${invoices.length} bills). Connect Supabase to sync to cloud.`,
+        };
+      }
+
+      if (cloudErrors.length > 0) {
+        return {
+          success: false,
+          message: `Saved locally, but Supabase sync had errors (${cloudSyncedCount} rows synced): ${cloudErrors.join(' | ')}`,
+        };
+      }
+
+      return {
+        success: true,
+        message: `Imported & synced ${cloudSyncedCount} records to Supabase (${products.length} products, ${customers.length} customers, ${invoices.length} bills).`,
       };
     } catch (err: any) {
       return { success: false, message: err?.message || 'Failed to import backup.' };
