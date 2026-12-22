@@ -1012,26 +1012,41 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
           {/* Form Container */}
           <div className="bg-white border border-[#D8E1EC] rounded-2xl p-4 sm:p-6 text-xs shadow-xs">
         {/* 0. GENERAL SETTINGS (CATEGORIZED MASTER ON/OFF CONTROLS) */}
-        {activeTab === 'general' && (
+        {(activeTab === 'general' || activeTab === 'online_store') && (
           <div className="max-w-4xl space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
               <div>
                 <h3 className="text-sm font-semibold text-[#0F172A]">
-                  All Software ON / OFF Controls
+                  {activeTab === 'online_store'
+                    ? 'Online Store & All Software ON / OFF Controls'
+                    : 'All Software ON / OFF Controls'}
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
                   Every POS, billing, tax, storefront, delivery, and security toggle organized by category.
                 </p>
               </div>
-              <div className="relative w-full sm:w-64">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={toggleSearch}
-                  onChange={(e) => setToggleSearch(e.target.value)}
-                  placeholder="Search any setting..."
-                  className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/20"
-                />
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <div className="relative flex-1 sm:w-64">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={toggleSearch}
+                    onChange={(e) => setToggleSearch(e.target.value)}
+                    placeholder="Search any setting..."
+                    className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/20"
+                  />
+                </div>
+                {activeTab === 'online_store' && (
+                  <a
+                    href="/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0C831F] hover:bg-[#0A6C19] text-white text-xs font-medium shrink-0"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    Open Storefront
+                  </a>
+                )}
               </div>
             </div>
 
@@ -1528,130 +1543,6 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
               </div>
             </div>
             )}
-          </div>
-        )}
-
-        {activeTab === 'online_store' && (
-          <div className="max-w-3xl space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-              <div>
-                <h3 className="text-sm font-semibold text-[#0F172A]">
-                  Online Store — ON / OFF Feature Controls
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Toggle any e-commerce storefront, checkout, geofence, or fulfillment feature on or off in real time.
-                </p>
-              </div>
-              <a
-                href="/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0C831F] hover:bg-[#0A6C19] text-white text-xs font-medium"
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-                Open Storefront
-              </a>
-            </div>
-
-            <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100">
-              {([
-                {
-                  key: 'isStoreOpen',
-                  title: 'Store Live / Open',
-                  desc: 'Master switch for /store. When OFF, customers see your closed message and cannot place orders.',
-                  checked: storeConfig.isStoreOpen !== false,
-                },
-                {
-                  key: 'codEnabled',
-                  title: 'Cash on Delivery (COD) Checkout',
-                  desc: 'Allow customers to place Cash on Delivery orders from the online storefront.',
-                  checked: storeConfig.codEnabled !== false,
-                },
-                {
-                  key: 'geofenceEnabled',
-                  title: '5 km Vasudev Nagar Geofence',
-                  desc: 'Restrict online orders to the configured Vasudev Nagar, Nagpur 5 km radius & allowed pincodes.',
-                  checked: storeConfig.geofenceEnabled !== false,
-                },
-                {
-                  key: 'showHeroBanner',
-                  title: 'Hero Banner Section',
-                  desc: 'Show the top Hero Banner and editorial grocery visual on the storefront home page.',
-                  checked: storeConfig.showHeroBanner !== false,
-                },
-                {
-                  key: 'showPromoCards',
-                  title: 'Quick Aisles / Promo Cards',
-                  desc: 'Show the 3 promo cards row below the Hero Banner on the storefront.',
-                  checked: storeConfig.showPromoCards !== false,
-                },
-                {
-                  key: 'showCategoriesGrid',
-                  title: 'Shop by Category Grid & Strip',
-                  desc: 'Show category tiles on Home, the quick category strip on mobile, and the Categories tab.',
-                  checked: storeConfig.showCategoriesGrid !== false,
-                },
-                {
-                  key: 'enableOrderAgain',
-                  title: 'Order Again Tab & 1-Tap Reorder',
-                  desc: 'Show the Order Again bottom-nav tab and 1-tap Reorder buttons on past orders.',
-                  checked: storeConfig.enableOrderAgain !== false,
-                },
-                {
-                  key: 'showOutOfStockOnline',
-                  title: 'Show Out-of-Stock Products',
-                  desc: 'When ON, 0-stock items appear as "Sold out"; when OFF, they are hidden from /store.',
-                  checked: storeConfig.showOutOfStockOnline !== false,
-                },
-                {
-                  key: 'enableIncomingOrderPopup',
-                  title: 'Incoming Order POS Popup & Chime',
-                  desc: 'Show real-time popup alert and play sound chime in POS when a new online order arrives.',
-                  checked: storeConfig.enableIncomingOrderPopup !== false,
-                },
-                {
-                  key: 'enablePackerPartnerFlow',
-                  title: 'Packer & Delivery Partner Workflow',
-                  desc: 'Enable Packer Station & Delivery Partner assignment workflow for online orders.',
-                  checked: storeConfig.enablePackerPartnerFlow !== false,
-                },
-              ] as const).map((item) => (
-                <div key={item.key} className="p-4 flex items-center justify-between gap-4 hover:bg-slate-50/70">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold text-[#0F172A]">{item.title}</span>
-                      <span
-                        className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
-                          item.checked
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            : 'bg-slate-100 text-slate-600 border border-slate-200'
-                        }`}
-                      >
-                        {item.checked ? 'ON' : 'OFF'}
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-500 mt-0.5">{item.desc}</p>
-                  </div>
-                  <label className="relative inline-flex items-center cursor-pointer shrink-0">
-                    <input
-                      type="checkbox"
-                      checked={item.checked}
-                      onChange={async (e) => {
-                        const nextVal = e.target.checked;
-                        const res = await saveStoreConfig({ [item.key]: nextVal });
-                        if (res.success) {
-                          onToast('success', `${item.title} ${nextVal ? 'Enabled' : 'Disabled'}`);
-                        } else {
-                          onToast('error', 'Failed to Save', res.error || 'Could not update setting');
-                        }
-                      }}
-                      className="sr-only peer"
-                    />
-                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#0C831F]"></div>
-                  </label>
-                </div>
-              ))}
-            </div>
           </div>
         )}
 
