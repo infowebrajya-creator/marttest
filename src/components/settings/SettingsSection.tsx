@@ -190,6 +190,47 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
     onToast('success', 'Setting Saved', 'Invoice & billing mode configuration updated.');
   };
 
+  const handleMasterToggleOnlineStore = async (nextVal: boolean) => {
+    const res = await saveStoreConfig({
+      isStoreOpen: nextVal,
+      showHeroBanner: nextVal,
+      showPromoCards: nextVal,
+      showCategoriesGrid: nextVal,
+      enableOrderAgain: nextVal,
+      showOutOfStockOnline: nextVal,
+      codEnabled: nextVal,
+      geofenceEnabled: nextVal,
+      enableIncomingOrderPopup: nextVal,
+      enablePackerPartnerFlow: nextVal,
+    });
+    if (res.success) {
+      onToast('success', `All Online Store Settings ${nextVal ? 'Enabled' : 'Disabled'}`, 'All 10 storefront, checkout, and delivery toggles updated.');
+    } else {
+      onToast('error', 'Failed to Update', res.error || 'Could not update all online store settings.');
+    }
+  };
+
+  const handleMasterTogglePosAndSound = async (nextVal: boolean) => {
+    const updated: BillingSettings = {
+      ...billingForm,
+      requireCustomerForBilling: nextVal,
+      restrictZeroStockBilling: nextVal,
+      quickSearchAdd: nextVal,
+      showQuickSettleButton: nextVal,
+      enableMultipleBillingCarts: nextVal,
+      updateSpFromSalesCart: nextVal,
+      showAdvancedModes: nextVal,
+      enableBos: nextVal,
+      enableChallan: nextVal,
+      enableEstimate: nextVal,
+      enableIgst: nextVal,
+      soundEnabled: nextVal,
+    };
+    setBillingForm(updated);
+    await saveBillingSettings(updated);
+    onToast('success', `All POS & Sound Settings ${nextVal ? 'Enabled' : 'Disabled'}`, 'All 12 POS billing, tax mode, and audio toggles updated.');
+  };
+
   const handleTestGeminiKey = async () => {
     const key = apiKeyInput.trim();
     if (!key) {
@@ -1049,6 +1090,90 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                 )}
               </div>
             </div>
+
+            {activeTab === 'online_store' && (() => {
+              const onlineKeys = [
+                storeConfig.isStoreOpen !== false,
+                storeConfig.showHeroBanner !== false,
+                storeConfig.showPromoCards !== false,
+                storeConfig.showCategoriesGrid !== false,
+                storeConfig.enableOrderAgain !== false,
+                storeConfig.showOutOfStockOnline !== false,
+                storeConfig.codEnabled !== false,
+                storeConfig.geofenceEnabled !== false,
+                storeConfig.enableIncomingOrderPopup !== false,
+                storeConfig.enablePackerPartnerFlow !== false,
+              ];
+              const onlineOnCount = onlineKeys.filter(Boolean).length;
+              const allOnlineOn = onlineOnCount === onlineKeys.length;
+
+              const posKeys = [
+                billingForm.requireCustomerForBilling !== false,
+                billingForm.restrictZeroStockBilling === true,
+                billingForm.quickSearchAdd !== false,
+                billingForm.showQuickSettleButton === true,
+                billingForm.enableMultipleBillingCarts !== false,
+                billingForm.updateSpFromSalesCart === true,
+                Boolean(billingForm.showAdvancedModes),
+                Boolean(billingForm.enableBos),
+                Boolean(billingForm.enableChallan),
+                Boolean(billingForm.enableEstimate),
+                billingForm.enableIgst !== false,
+                billingForm.soundEnabled !== false,
+              ];
+              const posOnCount = posKeys.filter(Boolean).length;
+              const allPosOn = posOnCount === posKeys.length;
+
+              return (
+                <div className="bg-slate-900 text-white rounded-xl p-4 space-y-3 border border-slate-800">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold">Master Toggle — All Online Store Settings</span>
+                        <span className="text-[10px] px-2 py-0.5 rounded-full font-medium bg-white/10 text-emerald-300 border border-white/15">
+                          {onlineOnCount} / {onlineKeys.length} ON
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-300 mt-0.5">
+                        Turn ON or OFF all 10 Online Storefront, Checkout, Geofence, and Delivery toggles in one click.
+                      </p>
+                    </div>
+                    <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                      <input
+                        type="checkbox"
+                        checked={allOnlineOn}
+                        onChange={(e) => void handleMasterToggleOnlineStore(e.target.checked)}
+                        className="sr-only peer"
+                      />
+                      <div className="w-12 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-6 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#0C831F]"></div>
+                    </label>
+                  </div>
+
+                  <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-4">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-semibold text-slate-100">Master Toggle — All POS, Tax &amp; Sound Settings</span>
+                        <span className="text-[10px] px-2 py-0.5 rounded-full font-medium bg-white/10 text-sky-300 border border-white/15">
+                          {posOnCount} / {posKeys.length} ON
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        Turn ON or OFF all 12 POS Billing, Tax/Document Modes, and Sound toggles in one click (PIN Lock stays protected).
+                      </p>
+                    </div>
+                    <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                      <input
+                        type="checkbox"
+                        checked={allPosOn}
+                        onChange={(e) => void handleMasterTogglePosAndSound(e.target.checked)}
+                        className="sr-only peer"
+                      />
+                      <div className="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#2563EB]"></div>
+                    </label>
+                  </div>
+                </div>
+              );
+            })()}
 
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
               {([
