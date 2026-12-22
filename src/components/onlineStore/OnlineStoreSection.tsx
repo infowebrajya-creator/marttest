@@ -20,6 +20,8 @@ import {
 } from 'lucide-react';
 import { useProductStore } from '../../store/useProductStore';
 import { useStorefrontConfigStore } from '../../store/useStorefrontConfigStore';
+import { getSupabaseClient } from '../../lib/supabase';
+import { db } from '../../lib/db';
 import { VASUDEV_NAGAR_DEFAULT } from '../../utils/geofence';
 import type { Product, StorefrontConfig, StorefrontPromoCard } from '../../types';
 
@@ -116,6 +118,30 @@ export const OnlineStoreSection: React.FC<OnlineStoreSectionProps> = ({ onToast,
       showOnline ? `Published ${ids.length} products` : `Hidden ${ids.length} products`,
       'Storefront catalog updated'
     );
+  };
+
+  const handleCancelAllOnline = async () => {
+    const published = activeProducts.filter((p) => p.showOnline === true);
+    if (published.length === 0) return;
+    if (!window.confirm(`Turn OFF all ${published.length} published product(s) from the online storefront?`)) {
+      return;
+    }
+    try {
+      const updated = published.map((p) => ({
+        ...p,
+        showOnline: false,
+        updatedAt: new Date().toISOString(),
+      }));
+      await db.products.bulkPut(updated);
+      const client = getSupabaseClient();
+      if (client) {
+        await client.from('products').update({ show_online: false }).eq('show_online', true);
+      }
+      await useProductStore.getState().loadProducts();
+      onToast('success', 'All Storefront Products Hidden', `Turned OFF ${published.length} product(s).`);
+    } catch (err: any) {
+      onToast('error', 'Failed to Turn Off All', err?.message || 'Could not update products');
+    }
   };
 
   const openEditModal = (p: Product) => {
@@ -349,7 +375,21 @@ export const OnlineStoreSection: React.FC<OnlineStoreSectionProps> = ({ onToast,
                   <th className="px-3 py-2.5 text-right">Online Price</th>
                   <th className="px-3 py-2.5 text-center">Stock</th>
                   <th className="px-3 py-2.5 text-center">Featured</th>
-                  <th className="px-3 py-2.5 text-center">Show on Store</th>
+                  <th className="px-3 py-2.5 text-center">
+                    <div className="inline-flex items-center gap-1.5 justify-center">
+                      <span>Show on Store</span>
+                      {publishedCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => void handleCancelAllOnline()}
+                          className="px-2 py-0.5 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold cursor-pointer"
+                          title="Turn OFF all published products"
+                        >
+                          Cancel All
+                        </button>
+                      )}
+                    </div>
+                  </th>
                   <th className="px-3 py-2.5 text-right">Details</th>
                 </tr>
               </thead>

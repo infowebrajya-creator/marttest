@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Mail, Lock, User, Phone, ShieldCheck, Loader2 } from 'lucide-react';
 import { useStorefrontStore } from '../../store/useStorefrontStore';
+import { getSupabaseClient } from '../../lib/supabase';
 
 interface StoreAuthModalProps {
   isOpen: boolean;
@@ -16,7 +17,8 @@ export const StoreAuthModal: React.FC<StoreAuthModalProps> = ({
   storeName = 'WebRajya Mart',
 }) => {
   const { signIn, signUp, isAuthLoading } = useStorefrontStore();
-  const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const [mode, setMode] = useState<'login' | 'signup' | 'forgot'>('login');
+  const [sendingReset, setSendingReset] = useState(false);
   const [name, setName] = useState('');
   const [mobile, setMobile] = useState('');
   const [email, setEmail] = useState('');
@@ -30,6 +32,30 @@ export const StoreAuthModal: React.FC<StoreAuthModalProps> = ({
     e.preventDefault();
     setError(null);
     setInfo(null);
+
+    if (mode === 'forgot') {
+      const cleanEmail = email.trim();
+      if (!cleanEmail) {
+        setError('Please enter your email address.');
+        return;
+      }
+      const client = getSupabaseClient();
+      if (!client) {
+        setError('Supabase is not configured.');
+        return;
+      }
+      setSendingReset(true);
+      const { error: resetErr } = await client.auth.resetPasswordForEmail(cleanEmail, {
+        redirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
+      });
+      setSendingReset(false);
+      if (resetErr) {
+        setError(resetErr.message || 'Could not send reset email.');
+        return;
+      }
+      setInfo('Password reset link sent! Please check your email inbox.');
+      return;
+    }
 
     if (mode === 'login') {
       const res = await signIn(email, password);
@@ -78,11 +104,17 @@ export const StoreAuthModal: React.FC<StoreAuthModalProps> = ({
             <span>{storeName}</span>
           </div>
           <h2 className="text-lg font-semibold text-[#14181F] mt-1.5">
-            {mode === 'login' ? 'Sign in to your account' : 'Create a customer account'}
+            {mode === 'login'
+              ? 'Sign in to your account'
+              : mode === 'forgot'
+              ? 'Reset your password'
+              : 'Create a customer account'}
           </h2>
           <p className="text-xs text-[#14181F]/60 mt-1">
             {mode === 'login'
               ? 'Place Cash on Delivery orders and track deliveries'
+              : mode === 'forgot'
+              ? 'Enter your email and we will send you a password reset link'
               : 'Quick sign-up for doorstep Cash on Delivery'}
           </p>
         </div>
@@ -176,8 +208,24 @@ export const StoreAuthModal: React.FC<StoreAuthModalProps> = ({
             </div>
           </div>
 
+          {mode !== 'forgot' && (
           <div>
-            <label className="block text-xs font-medium text-[#14181F]/80 mb-1">Password</label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-medium text-[#14181F]/80">Password</label>
+              {mode === 'login' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('forgot');
+                    setError(null);
+                    setInfo(null);
+                  }}
+                  className="text-xs font-medium text-[#0C831F] hover:underline cursor-pointer"
+                >
+                  Forgot password?
+                </button>
+              )}
+            </div>
             <div className="relative">
               <Lock className="w-4 h-4 text-[#14181F]/40 absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.5} />
               <input
@@ -191,15 +239,34 @@ export const StoreAuthModal: React.FC<StoreAuthModalProps> = ({
               />
             </div>
           </div>
+          )}
 
           <button
             type="submit"
-            disabled={isAuthLoading}
+            disabled={isAuthLoading || sendingReset}
             className="w-full py-2.5 rounded-lg bg-[#0C831F] hover:bg-[#0A6C19] text-white font-medium text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
           >
-            {isAuthLoading && <Loader2 className="w-4 h-4 animate-spin" />}
-            {mode === 'login' ? 'Sign in' : 'Create account'}
+            {(isAuthLoading || sendingReset) && <Loader2 className="w-4 h-4 animate-spin" />}
+            {mode === 'login'
+              ? 'Sign in'
+              : mode === 'forgot'
+              ? 'Send reset link'
+              : 'Create account'}
           </button>
+
+          {mode === 'forgot' && (
+            <button
+              type="button"
+              onClick={() => {
+                setMode('login');
+                setError(null);
+                setInfo(null);
+              }}
+              className="w-full text-center text-xs font-medium text-[#14181F]/65 hover:text-[#14181F] cursor-pointer"
+            >
+              Back to sign in
+            </button>
+          )}
         </form>
       </div>
     </div>
