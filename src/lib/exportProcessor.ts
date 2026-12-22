@@ -491,13 +491,13 @@ export async function exportMasterFullDataExcel(actor?: {
   return { fileName, totalRows };
 }
 
-// 8. Master Excel Import (upserts Products Catalog, Customer Khata & Batches)
+// 8. Master Excel Import (upserts Products, Customers, Batches, Suppliers & Expenses)
 export async function importMasterFullDataExcel(
   file: File,
   actor?: { id?: string; name?: string; role?: string }
 ): Promise<{
   success: boolean;
-  counts: { products: number; customers: number; batches: number };
+  counts: { products: number; customers: number; batches: number; suppliers: number; expenses: number };
   message: string;
 }> {
   const buf = await file.arrayBuffer();
@@ -508,6 +508,8 @@ export async function importMasterFullDataExcel(
   let productsCount = 0;
   let customersCount = 0;
   let batchesCount = 0;
+  let suppliersCount = 0;
+  let expensesCount = 0;
 
   const prodSheet = wb.Sheets['Products Catalog'];
   if (prodSheet) {
@@ -619,18 +621,82 @@ export async function importMasterFullDataExcel(
     }
   }
 
+  const supplierSheet = wb.Sheets['Suppliers Ledger'];
+  if (supplierSheet) {
+    const rows = XLSX.utils.sheet_to_json<Record<string, any>>(supplierSheet);
+    const valid = rows
+      .filter((r) => String(r['Name'] || '').trim() !== '')
+      .map((r) => ({
+        id: String(r['ID'] || '').trim() || `sup_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name: String(r['Name']).trim(),
+        mobile: String(r['Mobile'] || ''),
+        gstin: String(r['GSTIN'] || ''),
+        address: String(r['Address'] || ''),
+        balancePayable: Number(r['Balance Payable'] || 0),
+        createdAt: now,
+        updatedAt: now,
+        synced: true,
+      }));
+    if (valid.length > 0) {
+      await db.suppliers.bulkPut(valid);
+      if (client) {
+        await client.from('suppliers').upsert(
+          valid.map((s) => ({
+            id: s.id,
+            name: s.name,
+            mobile: s.mobile || null,
+            gstin: s.gstin || null,
+            address: s.address || null,
+            updated_at: now,
+          })),
+          { onConflict: 'id' }
+        );
+      }
+      suppliersCount = valid.length;
+    }
+  }
+
+  const expenseSheet = wb.Sheets['Shop Expenses'];
+  if (expenseSheet) {
+    const rows = XLSX.utils.sheet_to_json<Record<string, any>>(expenseSheet);
+    const valid = rows
+      .filter((r) => String(r['Category'] || '').trim() !== '' || Number(r['Amount'] || 0) > 0)
+      .map((r) => ({
+        id: String(r['ID'] || '').trim() || `exp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        date: String(r['Date'] || now.slice(0, 10)),
+        time: String(r['Time'] || ''),
+        category: String(r['Category'] || 'Miscellaneous') as any,
+        amount: Number(r['Amount'] || 0),
+        paymentMode: (String(r['Payment Mode'] || 'cash').toLowerCase() === 'upi' ? 'upi' : 'cash') as 'cash' | 'upi',
+        description: String(r['Description'] || ''),
+        staffName: String(r['Staff'] || ''),
+        createdAt: now,
+        synced: true,
+      }));
+    if (valid.length > 0) {
+      await db.shopExpenses.bulkPut(valid);
+      expensesCount = valid.length;
+    }
+  }
+
   await logComplianceEvent({
     action: 'MASTER_DATA_IMPORT',
     recordId: file.name,
     userId: actor?.id,
     userName: actor?.name || 'Admin',
     userRole: actor?.role || 'admin',
-    reasonNote: `Imported ${productsCount} products, ${customersCount} customers, ${batchesCount} batches`,
+    reasonNote: `Imported ${productsCount} products, ${customersCount} customers, ${batchesCount} batches, ${suppliersCount} suppliers, ${expensesCount} expenses`,
   });
 
   return {
     success: true,
-    counts: { products: productsCount, customers: customersCount, batches: batchesCount },
-    message: `Imported ${productsCount} products, ${customersCount} customers, ${batchesCount} batches.`,
+    counts: {
+      products: productsCount,
+      customers: customersCount,
+      batches: batchesCount,
+      suppliers: suppliersCount,
+      expenses: expensesCount,
+    },
+    message: `Imported ${productsCount} products, ${customersCount} customers, ${batchesCount} batches, ${suppliersCount} suppliers, ${expensesCount} expenses.`,
   };
 }

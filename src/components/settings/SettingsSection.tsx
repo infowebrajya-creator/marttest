@@ -3190,58 +3190,41 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
 
         {activeTab === 'backup' && (
           <div className="max-w-2xl space-y-6">
-            <h3
-              onClick={() => {
-                if (!isStrictAdmin) return;
-                const next = backupHeaderClicks + 1;
-                if (next >= 5) {
-                  setMasterVaultUnlocked(true);
-                  setBackupHeaderClicks(0);
-                  onToast('info', 'Admin Vault Unlocked', 'Master Excel Export & Import is now visible.');
-                } else {
-                  setBackupHeaderClicks(next);
-                }
-              }}
-              className="text-sm font-extrabold text-[#172B4D] uppercase tracking-wider border-b border-[#D8E1EC] pb-2 select-none"
-            >
+            <h3 className="text-sm font-extrabold text-[#172B4D] uppercase tracking-wider border-b border-[#D8E1EC] pb-2">
               Database Backup & JSON Data Management
             </h3>
 
-            {isStrictAdmin && masterVaultUnlocked && (
-              <div className="p-4 bg-[#0F172A] text-white border border-[#E5AD45]/50 rounded-xl space-y-3 shadow-sm">
+            {isStrictAdmin && (
+              <div className="p-4 bg-[#F8FAFC] text-[#0F172A] border border-slate-200 rounded-xl space-y-3 shadow-xs">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Lock className="w-4 h-4 text-[#E5AD45]" />
-                    <span className="text-xs font-black uppercase tracking-wider text-[#E5AD45]">
-                      Admin-Only Master Data Vault (13-Sheet Excel)
+                    <Lock className="w-4 h-4 text-[#2563EB]" />
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-[#0F172A]">
+                      Admin-Only Master Data Export &amp; Import (13-Sheet Excel)
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setMasterVaultUnlocked(false)}
-                    className="text-[10px] font-bold text-white/70 hover:text-white cursor-pointer"
-                  >
-                    Hide Vault
-                  </button>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold bg-blue-50 text-[#1D4ED8] border border-blue-200">
+                    Admin + PIN Protected
+                  </span>
                 </div>
-                <p className="text-[11px] text-slate-300">
+                <p className="text-[11px] text-slate-600">
                   Exports all 13 business sheets (Products, Batches, Serials, Customer Khata &amp; Wallet, Suppliers,
                   Sales Invoices &amp; Line Items, Purchases, Stock Movements, Expenses, Cash Sessions, Attendance, and
-                  Audit Logs). Protected by Admin Role + PIN.
+                  Audit Logs). Import supports upserting Products, Customers, Batches, Suppliers, and Expenses from `.xlsx`.
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     disabled={isMasterBusy}
                     onClick={() => triggerMasterAction({ type: 'export' })}
-                    className="px-4 py-2 bg-[#E5AD45] hover:bg-[#d69c35] text-[#0F172A] rounded-lg text-xs font-black flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                    className="px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60 shadow-xs"
                   >
                     <Download className="w-4 h-4" />
                     {isMasterBusy ? 'Processing...' : 'Export 13-Sheet Master Excel (.xlsx)'}
                   </button>
 
-                  <label className="inline-flex items-center gap-1.5 px-4 py-2 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-lg text-xs font-bold cursor-pointer">
-                    <Upload className="w-4 h-4 text-emerald-300" />
+                  <label className="inline-flex items-center gap-1.5 px-4 py-2 bg-white hover:bg-slate-50 text-[#0F172A] border border-slate-300 rounded-lg text-xs font-bold cursor-pointer shadow-xs">
+                    <Upload className="w-4 h-4 text-[#15803D]" />
                     Import Master Excel (.xlsx)
                     <input
                       type="file"
