@@ -15,6 +15,7 @@ import { BarcodeGeneratorModal } from './BarcodeGeneratorModal';
 import { PurchaseBillScannerModal } from '../inventory/PurchaseBillScannerModal';
 import { ProductBatchesModal } from '../inventory/ProductBatchesModal';
 import { CameraScannerModal } from '../common/CameraScannerModal';
+import { ProductImagePicker } from '../common/ProductImagePicker';
 import { playBeep, playError } from '../../utils/audio';
 import { matchesProductFreeText, scoreProductSearchMatch } from '../../utils/formatters';
 import type { Product, UnitType, GstRate, TaxType } from '../../types';
@@ -1246,25 +1247,13 @@ export const ProductsSection: React.FC<ProductsSectionProps> = ({
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-bold text-[#172B4D] mb-1">
-                Product Image URL <span className="text-[#64748B] text-[11px] font-normal">(Optional — for Online Storefront)</span>
-              </label>
-              <div className="flex items-center gap-2">
-                <input
-                  type="url"
-                  value={formData.imageUrl}
-                  onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
-                  placeholder="https://example.com/product.jpg"
-                  className="flex-1 px-3 py-2 bg-white border border-[#D8E1EC] rounded-lg text-xs text-[#172B4D] focus:outline-none focus:border-[#2563EB]"
-                />
-                {formData.imageUrl.trim() && (
-                  <img
-                    src={formData.imageUrl.trim()}
-                    alt="Preview"
-                    className="w-9 h-9 rounded-lg object-contain border border-[#D8E1EC] bg-white shrink-0"
-                  />
-                )}
-              </div>
+              <ProductImagePicker
+                value={formData.imageUrl}
+                onChange={(nextUrl) => setFormData({ ...formData, imageUrl: nextUrl })}
+                productId={editingProduct?.id}
+                label="Product Image"
+                onError={(msg) => onToast('error', 'Image Upload Failed', msg)}
+              />
             </div>
           </div>
 

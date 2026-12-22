@@ -18,6 +18,7 @@ import {
   X,
   Power,
 } from 'lucide-react';
+import { ProductImagePicker } from '../common/ProductImagePicker';
 import { useProductStore } from '../../store/useProductStore';
 import { useStorefrontConfigStore } from '../../store/useStorefrontConfigStore';
 import { getSupabaseClient } from '../../lib/supabase';
@@ -964,37 +965,13 @@ export const OnlineStoreSection: React.FC<OnlineStoreSectionProps> = ({ onToast,
             <div className="text-xs font-bold text-slate-700">{editingProduct.name}</div>
 
             <div className="space-y-3 text-xs">
-              <div>
-                <label className="block font-bold text-slate-600 mb-1">Product Image URL</label>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="url"
-                    value={editImageUrl}
-                    onChange={(e) => setEditImageUrl(e.target.value)}
-                    placeholder="https://example.com/product.jpg"
-                    className="flex-1 px-3 py-2 rounded-xl border border-slate-200"
-                  />
-                  {editImageUrl.trim() && (
-                    <button
-                      type="button"
-                      onClick={() => setEditImageUrl('')}
-                      className="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold cursor-pointer"
-                    >
-                      Clear
-                    </button>
-                  )}
-                </div>
-                {editImageUrl.trim() && (
-                  <div className="mt-2 p-2 rounded-xl border border-slate-200 bg-slate-50 flex items-center gap-3">
-                    <img
-                      src={editImageUrl.trim()}
-                      alt="Preview"
-                      className="w-14 h-14 object-contain rounded-lg bg-white border border-slate-200"
-                    />
-                    <span className="text-[11px] text-slate-500">Live Storefront Image Preview</span>
-                  </div>
-                )}
-              </div>
+              <ProductImagePicker
+                value={editImageUrl}
+                onChange={setEditImageUrl}
+                productId={editingProduct.id}
+                label="Product Image"
+                onError={(msg) => onToast('error', 'Image Upload Failed', msg)}
+              />
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-600 mb-1">
