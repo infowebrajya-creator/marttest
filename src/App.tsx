@@ -218,6 +218,8 @@ export function App() {
   const products = useProductStore((state) => state.products);
   const onlineOrders = useOnlineOrderStore((state) => state.orders);
   const loadOnlineOrders = useOnlineOrderStore((state) => state.loadOrders);
+  const storefrontConfig = useStorefrontConfigStore((state) => state.config);
+  const saveStorefrontConfig = useStorefrontConfigStore((state) => state.saveConfig);
   const pendingOrdersCount = useMemo(
     () => onlineOrders.filter((o) => o.status === 'pending').length,
     [onlineOrders]
@@ -805,7 +807,87 @@ export function App() {
                 </button>
 
                 {isOpen && (
-                  <div className="absolute left-0 top-full mt-1.5 w-52 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 text-slate-800">
+                  <div className="absolute left-0 top-full mt-1.5 w-60 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 text-slate-800">
+                    {group.key === 'online' && (() => {
+                      const isStoreOpen = storefrontConfig.isStoreOpen !== false;
+                      const allOnlineOn =
+                        isStoreOpen &&
+                        storefrontConfig.showHeroBanner !== false &&
+                        storefrontConfig.showPromoCards !== false &&
+                        storefrontConfig.showCategoriesGrid !== false &&
+                        storefrontConfig.enableOrderAgain !== false &&
+                        storefrontConfig.showOutOfStockOnline !== false &&
+                        storefrontConfig.codEnabled !== false &&
+                        storefrontConfig.geofenceEnabled !== false &&
+                        storefrontConfig.enableIncomingOrderPopup !== false &&
+                        storefrontConfig.enablePackerPartnerFlow !== false;
+                      return (
+                        <div className="px-3.5 py-2.5 border-b border-slate-100 space-y-2.5 bg-slate-50/70 rounded-t-xl -mt-1.5 mb-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="text-[12px] font-bold text-slate-900 leading-tight">Store Live</div>
+                              <div className="text-[10px] text-slate-500">
+                                {isStoreOpen ? 'Storefront is Open' : 'Storefront is Closed'}
+                              </div>
+                            </div>
+                            <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                              <input
+                                type="checkbox"
+                                checked={isStoreOpen}
+                                onChange={async (e) => {
+                                  const nextVal = e.target.checked;
+                                  const res = await saveStorefrontConfig({ isStoreOpen: nextVal });
+                                  if (res.success) {
+                                    addToast('success', `Online Store ${nextVal ? 'ON (Live)' : 'OFF (Closed)'}`);
+                                  } else {
+                                    addToast('error', 'Update Failed', res.error || 'Could not toggle store');
+                                  }
+                                }}
+                                className="sr-only peer"
+                              />
+                              <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#0C831F]"></div>
+                            </label>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70">
+                            <div className="min-w-0">
+                              <div className="text-[11px] font-semibold text-slate-800 leading-tight">All Online Settings</div>
+                              <div className="text-[10px] text-slate-500">
+                                {allOnlineOn ? 'All 10 features ON' : 'Toggle all 10 ON/OFF'}
+                              </div>
+                            </div>
+                            <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                              <input
+                                type="checkbox"
+                                checked={allOnlineOn}
+                                onChange={async (e) => {
+                                  const nextVal = e.target.checked;
+                                  const res = await saveStorefrontConfig({
+                                    isStoreOpen: nextVal,
+                                    showHeroBanner: nextVal,
+                                    showPromoCards: nextVal,
+                                    showCategoriesGrid: nextVal,
+                                    enableOrderAgain: nextVal,
+                                    showOutOfStockOnline: nextVal,
+                                    codEnabled: nextVal,
+                                    geofenceEnabled: nextVal,
+                                    enableIncomingOrderPopup: nextVal,
+                                    enablePackerPartnerFlow: nextVal,
+                                  });
+                                  if (res.success) {
+                                    addToast('success', `All Online Settings ${nextVal ? 'ON' : 'OFF'}`);
+                                  } else {
+                                    addToast('error', 'Update Failed', res.error || 'Could not update settings');
+                                  }
+                                }}
+                                className="sr-only peer"
+                              />
+                              <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#2161E8]"></div>
+                            </label>
+                          </div>
+                        </div>
+                      );
+                    })()}
                     {groupItems.map((item) => {
                       const isActive = activeSection === item.id;
                       return (
