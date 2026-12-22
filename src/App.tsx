@@ -418,30 +418,9 @@ export function App() {
     let cancelled = false;
 
     const initializeAppData = async () => {
-      // Clear any legacy localStorage / IndexedDB cache in live online mode
-      if (typeof window !== 'undefined') {
-        try {
-          localStorage.clear();
-          await db.transaction('rw', [
-            db.products, db.invoices, db.drafts, db.stockMovements,
-            db.customers, db.suppliers, db.purchaseInvoices, db.keyValueSettings
-          ], async () => {
-            await db.stockMovements.clear();
-            await db.products.clear();
-            await db.invoices.clear();
-            await db.drafts.clear();
-            await db.purchaseInvoices.clear();
-            await db.suppliers.clear();
-            await db.customers.clear();
-            await db.keyValueSettings.delete('activeBillingCart');
-          });
-          useBillingStore.getState().clearBill();
-        } catch (_) {}
-      }
-
       if (cancelled) return;
 
-      // Initial data load from new Supabase Realtime project
+      // Initial data load from Supabase Realtime project (without wiping local persistence)
       loadProducts(true);
       useBatchStore.getState().loadBatches(true);
       loadCustomers(true);
