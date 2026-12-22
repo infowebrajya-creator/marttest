@@ -66,27 +66,38 @@ export async function fetchAllCloudRows(
   return all;
 }
 
-export function mapProductToCloud(p: Product, now = new Date().toISOString()) {
+function safeNum(val: any, fallback = 0): number {
+  if (val === null || val === undefined || val === '') return fallback;
+  const n = Number(val);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+export function mapProductToCloud(p: any, now = new Date().toISOString()) {
+  const id = String(p.id || '').trim() || `prod_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const name =
+    String(p.name ?? p.productName ?? p.sku ?? 'Unnamed Product').trim() || 'Unnamed Product';
+  const taxRaw = String(p.taxType ?? p.tax_type ?? 'inclusive').toLowerCase();
+
   return {
-    id: p.id,
-    sku: p.sku || `SKU-${String(p.id).slice(0, 6)}`,
-    barcode: p.barcode || null,
-    name: p.name,
-    category: p.category || 'UNCATEGORIZED',
-    pack_info: p.packInfo || '1*1',
-    unit: p.unit || 'Pcs',
-    hsn_code: p.hsnCode || '4820',
-    gst_rate: Number(p.gstRate ?? 12),
-    tax_type: p.taxType === 'exclusive' ? 'exclusive' : 'inclusive',
-    mrp: Number(p.mrp || 0),
-    purchase_rate: Number(p.purchaseRate || 0),
-    sale_rate: Number(p.saleRate || 0),
-    stock_qty: Number(p.stockQty || 0),
-    min_stock_level: Number(p.minStockLevel ?? 5),
-    is_active: p.isActive !== false,
-    show_online: Boolean(p.showOnline),
-    image_url: p.imageUrl || null,
-    updated_at: p.updatedAt || now,
+    id,
+    sku: String(p.sku || `SKU-${id.slice(0, 6)}`).trim() || `SKU-${id.slice(0, 6)}`,
+    barcode: String(p.barcode || '').trim() || null,
+    name,
+    category: String(p.category || 'UNCATEGORIZED').trim() || 'UNCATEGORIZED',
+    pack_info: String(p.packInfo ?? p.pack_info ?? '1*1').trim() || '1*1',
+    unit: String(p.unit || 'Pcs').trim() || 'Pcs',
+    hsn_code: String(p.hsnCode ?? p.hsn_code ?? '4820').trim() || '4820',
+    gst_rate: safeNum(p.gstRate ?? p.gst_rate, 12),
+    tax_type: taxRaw === 'exclusive' ? 'exclusive' : 'inclusive',
+    mrp: safeNum(p.mrp, 0),
+    purchase_rate: safeNum(p.purchaseRate ?? p.purchase_rate, 0),
+    sale_rate: safeNum(p.saleRate ?? p.sale_rate ?? p.sellingRate ?? p.selling_rate, 0),
+    stock_qty: safeNum(p.stockQty ?? p.stock_qty ?? p.stockQuantity ?? p.stock_quantity, 0),
+    min_stock_level: safeNum(p.minStockLevel ?? p.min_stock_level ?? p.lowStockThreshold ?? p.low_stock_threshold, 5),
+    is_active: (p.isActive ?? p.is_active) !== false,
+    show_online: Boolean(p.showOnline ?? p.show_online),
+    image_url: String(p.imageUrl ?? p.image_url ?? '').trim() || null,
+    updated_at: p.updatedAt || p.updated_at || now,
   };
 }
 
