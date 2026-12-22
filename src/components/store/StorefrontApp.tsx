@@ -30,6 +30,11 @@ import {
   Home,
   LayoutGrid,
   RotateCcw,
+  Wallet,
+  Heart,
+  MessageCircle,
+  FileText,
+  ShoppingBag,
 } from 'lucide-react';
 import { getSupabaseClient } from '../../lib/supabase';
 import { db } from '../../lib/db';
@@ -126,7 +131,7 @@ export const StorefrontApp: React.FC = () => {
   const [loadingProducts, setLoadingProducts] = useState(true);
 
   const [view, setView] = useState<
-    'home' | 'order_again' | 'categories_tab' | 'category' | 'search' | 'checkout' | 'orders' | 'success'
+    'home' | 'order_again' | 'categories_tab' | 'category' | 'search' | 'checkout' | 'orders' | 'success' | 'profile'
   >('home');
   const [accountTab, setAccountTab] = useState<'orders' | 'addresses'>('orders');
   const [selectedOrderDetailId, setSelectedOrderDetailId] = useState<string | null>(null);
@@ -674,9 +679,11 @@ export const StorefrontApp: React.FC = () => {
         </div>
       )}
 
-      {/* STICKY HEADER */}
+      {/* STICKY HEADER (hidden on mobile Profile view which has its own hero header) */}
       <header
         className={`sticky top-0 z-40 border-b border-[#14181F]/8 ${
+          view === 'profile' ? 'hidden md:block ' : ''
+        }${
           view === 'order_again' || view === 'categories_tab'
             ? 'bg-gradient-to-b from-[#F7D96B] via-[#FCEB9C] to-[#FFFDF5] md:bg-none md:bg-white/95'
             : 'bg-white/95 backdrop-blur-xs'
@@ -704,22 +711,28 @@ export const StorefrontApp: React.FC = () => {
               </div>
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                if (!authUserId) {
-                  setIsAuthOpen(true);
-                } else {
-                  setAccountTab('orders');
-                  setSelectedOrderDetailId(null);
-                  setView('orders');
-                }
-              }}
-              aria-label="Account"
-              className="w-9 h-9 rounded-full bg-[#FAF9F6] border border-[#14181F]/12 flex items-center justify-center text-[#14181F] shrink-0 cursor-pointer"
-            >
-              <User className="w-4 h-4" strokeWidth={1.5} />
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setView('profile')}
+                aria-label="Wallet"
+                className="relative w-9 h-9 rounded-full bg-[#FAF9F6] border border-[#14181F]/12 flex items-center justify-center text-[#0C831F] cursor-pointer"
+              >
+                <Wallet className="w-4 h-4" strokeWidth={1.75} />
+                <span className="absolute -bottom-1.5 px-1.5 py-0 rounded-full bg-white border border-[#14181F]/10 text-[9px] font-bold text-[#14181F] leading-tight shadow-2xs">
+                  ₹0
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setView('profile')}
+                aria-label="Account"
+                className="w-9 h-9 rounded-full bg-[#FAF9F6] border border-[#14181F]/12 flex items-center justify-center text-[#14181F] shrink-0 cursor-pointer"
+              >
+                <User className="w-4 h-4" strokeWidth={1.5} />
+              </button>
+            </div>
           </div>
 
           <div className="relative flex items-center">
@@ -1176,10 +1189,11 @@ export const StorefrontApp: React.FC = () => {
 
             {categories.length > 0 && (
               <section className="space-y-3">
-                <h3 className="text-sm font-semibold text-[#14181F]">Frequently bought</h3>
+                <h3 className="text-[15px] font-bold text-[#14181F]">Frequently bought</h3>
                 <div className="grid grid-cols-3 gap-2.5">
                   {categories.slice(0, 6).map((cat) => {
                     const catProds = products.filter((p) => p.category === cat.name);
+                    const extraCount = Math.max(0, catProds.length - 2);
                     return (
                       <button
                         key={cat.name}
@@ -1188,27 +1202,34 @@ export const StorefrontApp: React.FC = () => {
                           setSelectedCategory(cat.name);
                           setView('category');
                         }}
-                        className="rounded-xl bg-[#EFF6F3] border border-[#14181F]/6 p-2.5 text-center space-y-2 cursor-pointer"
+                        className="rounded-2xl bg-[#EFF6FA] border border-[#14181F]/5 p-2 text-center space-y-1.5 cursor-pointer"
                       >
-                        <div className="grid grid-cols-2 gap-1">
-                          {[0, 1].map((idx) => (
-                            <div
-                              key={idx}
-                              className="aspect-square rounded-lg bg-white flex items-center justify-center p-1 overflow-hidden"
-                            >
-                              {catProds[idx]?.imageUrl ? (
-                                <img
-                                  src={catProds[idx].imageUrl}
-                                  alt=""
-                                  className="max-h-full max-w-full object-contain"
-                                />
-                              ) : (
-                                <Package className="w-4 h-4 text-[#14181F]/25" strokeWidth={1.5} />
-                              )}
-                            </div>
-                          ))}
+                        <div className="relative">
+                          <div className="grid grid-cols-2 gap-1">
+                            {[0, 1].map((idx) => (
+                              <div
+                                key={idx}
+                                className="aspect-square rounded-lg bg-white flex items-center justify-center p-1 overflow-hidden"
+                              >
+                                {catProds[idx]?.imageUrl ? (
+                                  <img
+                                    src={catProds[idx].imageUrl}
+                                    alt=""
+                                    className="max-h-full max-w-full object-contain"
+                                  />
+                                ) : (
+                                  <Package className="w-4 h-4 text-[#14181F]/25" strokeWidth={1.5} />
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                          {extraCount > 0 && (
+                            <span className="inline-block -mt-2 relative z-10 px-2 py-0.5 rounded-full bg-white border border-[#14181F]/10 text-[9px] font-semibold text-[#14181F]/70 shadow-2xs">
+                              +{extraCount} more
+                            </span>
+                          )}
                         </div>
-                        <div className="text-[11px] font-medium text-[#14181F] line-clamp-2 leading-tight">
+                        <div className="text-[11px] font-semibold text-[#14181F] line-clamp-2 leading-tight">
                           {formatCategoryLabel(cat.name)}
                         </div>
                       </button>
@@ -1219,10 +1240,10 @@ export const StorefrontApp: React.FC = () => {
             )}
 
             <section className="space-y-3">
-              <h3 className="text-sm font-semibold text-[#14181F]">
-                {previouslyBoughtProducts.length > 0 ? 'Previously bought' : 'Popular daily essentials'}
+              <h3 className="text-[15px] font-bold text-[#14181F]">
+                {previouslyBoughtProducts.length > 0 ? 'Previously Bought' : 'Popular Daily Essentials'}
               </h3>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-3">
+              <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-2 sm:gap-3">
                 {(previouslyBoughtProducts.length > 0 ? previouslyBoughtProducts : products.slice(0, 12)).map(
                   renderProductCard
                 )}
@@ -1231,36 +1252,237 @@ export const StorefrontApp: React.FC = () => {
           </div>
         )}
 
-        {/* MOBILE CATEGORIES TAB VIEW */}
-        {view === 'categories_tab' && (
-          <div className="space-y-5 pb-24 md:pb-6">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-[#14181F]">All categories</h2>
-              <span className="text-xs text-[#14181F]/55 tabular-nums">{categories.length} aisles</span>
+        {/* MOBILE CATEGORIES TAB VIEW (Grouped 4-Column Blinkit Layout) */}
+        {view === 'categories_tab' && (() => {
+          const sectionDefs = [
+            {
+              title: 'Grocery & Kitchen',
+              match: (n: string) => /staple|atta|rice|dal|oil|ghee|masala|dairy|frozen|fruit|veg|bakery|breakfast|kitchen|spice|grain/i.test(n),
+            },
+            {
+              title: 'Snacks & Drinks',
+              match: (n: string) => /snack|drink|beverage|milk|tea|coffee|chocolate|sweet|ice|biscuit|chip|namkeen|juice/i.test(n),
+            },
+            {
+              title: 'Personal & Home Care',
+              match: (n: string) => /personal|hygiene|care|home|clean|oral|baby|beauty|bath|detergent|soap/i.test(n),
+            },
+          ];
+          const used = new Set<string>();
+          const grouped = sectionDefs
+            .map((sec) => {
+              const items = categories.filter((c) => {
+                if (used.has(c.name)) return false;
+                if (sec.match(c.name)) {
+                  used.add(c.name);
+                  return true;
+                }
+                return false;
+              });
+              return { title: sec.title, items };
+            })
+            .filter((g) => g.items.length > 0);
+          const remaining = categories.filter((c) => !used.has(c.name));
+          if (remaining.length > 0) {
+            grouped.push({
+              title: grouped.length > 0 ? 'Stationery & More' : 'All Categories',
+              items: remaining,
+            });
+          }
+
+          return (
+            <div className="space-y-6 pb-28 md:pb-6">
+              {grouped.map((group) => (
+                <section key={group.title} className="space-y-3">
+                  <h2 className="text-[15px] font-bold text-[#14181F]">{group.title}</h2>
+                  <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2.5 sm:gap-3">
+                    {group.items.map((cat) => (
+                      <button
+                        key={cat.name}
+                        type="button"
+                        onClick={() => {
+                          setSelectedCategory(cat.name);
+                          setView('category');
+                        }}
+                        className="flex flex-col items-center text-center group cursor-pointer"
+                      >
+                        <div className="w-full aspect-square rounded-2xl bg-[#F0F6FA] border border-[#14181F]/5 flex items-center justify-center p-2 overflow-hidden">
+                          {cat.sampleImage ? (
+                            <img
+                              src={cat.sampleImage}
+                              alt={formatCategoryLabel(cat.name)}
+                              className="max-h-full max-w-full object-contain"
+                            />
+                          ) : (
+                            <Package className="w-6 h-6 text-[#14181F]/35" strokeWidth={1.5} />
+                          )}
+                        </div>
+                        <span className="text-[11px] font-semibold text-[#14181F]/85 mt-1.5 line-clamp-2 leading-tight">
+                          {formatCategoryLabel(cat.name)}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              ))}
             </div>
-            <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-3">
-              {categories.map((cat) => (
+          );
+        })()}
+
+        {/* MOBILE PROFILE / ACCOUNT VIEW */}
+        {view === 'profile' && (
+          <div className="-mx-3 sm:-mx-4 -mt-4 pb-28 space-y-4">
+            <div className="bg-gradient-to-b from-[#F7D96B] via-[#FCEB9C] to-[#FFFDF5] px-4 pt-4 pb-6 text-center relative">
+              <button
+                type="button"
+                onClick={() => setView('home')}
+                aria-label="Back"
+                className="w-9 h-9 rounded-full bg-white shadow-xs border border-[#14181F]/10 flex items-center justify-center text-[#14181F] cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
+              </button>
+
+              <div className="mt-2 flex flex-col items-center">
+                <div className="w-20 h-20 rounded-full bg-white shadow-sm border border-[#14181F]/8 flex items-center justify-center text-[#14181F]/70">
+                  <User className="w-10 h-10" strokeWidth={1.5} />
+                </div>
+                <h2 className="mt-3 text-xl font-bold text-[#14181F]">
+                  {customerProfile?.name || (authUserId ? 'My Account' : 'Guest Shopper')}
+                </h2>
+                <p className="text-xs text-[#14181F]/65 mt-0.5">
+                  {customerProfile?.mobile || customerProfile?.email || 'Sign in to manage orders & addresses'}
+                </p>
+              </div>
+            </div>
+
+            <div className="px-3.5 space-y-3">
+              {/* 3-Column Quick Action Tiles */}
+              <div className="grid grid-cols-3 gap-2.5">
                 <button
-                  key={cat.name}
                   type="button"
                   onClick={() => {
-                    setSelectedCategory(cat.name);
-                    setView('category');
+                    if (!authUserId) {
+                      setIsAuthOpen(true);
+                      return;
+                    }
+                    setAccountTab('orders');
+                    setSelectedOrderDetailId(null);
+                    setView('orders');
                   }}
-                  className="flex flex-col items-center text-center group cursor-pointer"
+                  className="bg-white border border-[#14181F]/8 rounded-2xl p-3 flex flex-col items-center gap-1.5 shadow-2xs cursor-pointer"
                 >
-                  <div className="w-full aspect-square rounded-xl bg-white border border-[#14181F]/8 flex items-center justify-center p-2 overflow-hidden">
-                    {cat.sampleImage ? (
-                      <img src={cat.sampleImage} alt={formatCategoryLabel(cat.name)} className="max-h-full max-w-full object-contain" />
-                    ) : (
-                      <Package className="w-6 h-6 text-[#14181F]/35" strokeWidth={1.5} />
-                    )}
-                  </div>
-                  <span className="text-[11px] font-medium text-[#14181F]/85 mt-1.5 line-clamp-2 leading-tight">
-                    {formatCategoryLabel(cat.name)}
-                  </span>
+                  <ShoppingBag className="w-5 h-5 text-[#14181F]/80" strokeWidth={1.5} />
+                  <span className="text-[11px] font-semibold text-[#14181F]">Your orders</span>
                 </button>
-              ))}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    showToast('Store Wallet balance: ₹0', 'success');
+                  }}
+                  className="bg-white border border-[#14181F]/8 rounded-2xl p-3 flex flex-col items-center gap-1.5 shadow-2xs cursor-pointer"
+                >
+                  <Wallet className="w-5 h-5 text-[#0C831F]" strokeWidth={1.5} />
+                  <span className="text-[11px] font-semibold text-[#14181F] truncate max-w-full">Store Wallet</span>
+                </button>
+
+                <a
+                  href={`https://wa.me/${(config.supportPhone || '919630013483').replace(/[^0-9]/g, '')}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="bg-white border border-[#14181F]/8 rounded-2xl p-3 flex flex-col items-center gap-1.5 shadow-2xs"
+                >
+                  <MessageCircle className="w-5 h-5 text-[#14181F]/80" strokeWidth={1.5} />
+                  <span className="text-[11px] font-semibold text-[#14181F]">Need help?</span>
+                </a>
+              </div>
+
+              {/* Your Information Card */}
+              <div className="bg-white border border-[#14181F]/8 rounded-2xl overflow-hidden">
+                <div className="px-4 py-3 border-b border-[#14181F]/6 text-sm font-bold text-[#14181F]">
+                  Your information
+                </div>
+                <div className="divide-y divide-[#14181F]/6">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!authUserId) {
+                        setIsAuthOpen(true);
+                        return;
+                      }
+                      setAccountTab('addresses');
+                      setView('orders');
+                    }}
+                    className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-slate-50 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-3 text-xs font-medium text-[#14181F]">
+                      <MapPin className="w-4 h-4 text-[#14181F]/60" strokeWidth={1.5} />
+                      Address book
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-[#14181F]/40" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setView('order_again')}
+                    className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-slate-50 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-3 text-xs font-medium text-[#14181F]">
+                      <Heart className="w-4 h-4 text-[#14181F]/60" strokeWidth={1.5} />
+                      Frequently bought &amp; wishlist
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-[#14181F]/40" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!authUserId) {
+                        setIsAuthOpen(true);
+                        return;
+                      }
+                      setAccountTab('orders');
+                      setView('orders');
+                    }}
+                    className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-slate-50 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-3 text-xs font-medium text-[#14181F]">
+                      <FileText className="w-4 h-4 text-[#14181F]/60" strokeWidth={1.5} />
+                      GST &amp; invoice history
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-[#14181F]/40" />
+                  </button>
+
+                  {authUserId ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void signOut();
+                        setView('home');
+                      }}
+                      className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-red-50 cursor-pointer"
+                    >
+                      <span className="flex items-center gap-3 text-xs font-semibold text-red-600">
+                        <LogOut className="w-4 h-4" strokeWidth={1.5} />
+                        Sign out
+                      </span>
+                      <ChevronRight className="w-4 h-4 text-red-400" />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setIsAuthOpen(true)}
+                      className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-emerald-50 cursor-pointer"
+                    >
+                      <span className="flex items-center gap-3 text-xs font-semibold text-[#0C831F]">
+                        <User className="w-4 h-4" strokeWidth={1.5} />
+                        Sign in / Create account
+                      </span>
+                      <ChevronRight className="w-4 h-4 text-[#0C831F]" />
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
         )}
@@ -2327,27 +2549,37 @@ export const StorefrontApp: React.FC = () => {
 
       {/* FLOATING MOBILE CART PILL + BOTTOM NAVIGATION (< 768px) */}
       {view !== 'checkout' && (
-        <div className="md:hidden fixed bottom-3 left-3 right-3 z-40 space-y-2 pointer-events-none">
+        <div className="md:hidden fixed bottom-3 left-3 right-3 z-40 space-y-2 pointer-events-none flex flex-col items-center">
           {cartDetails.totalItems > 0 && (
             <button
               type="button"
               onClick={() => setIsCartOpen(true)}
-              className="pointer-events-auto w-full px-4 py-2.5 rounded-xl bg-[#0C831F] text-white shadow-lg flex items-center justify-between cursor-pointer tabular-nums"
+              className="pointer-events-auto inline-flex items-center gap-2.5 pl-2 pr-2.5 py-1.5 rounded-full bg-[#0C831F] text-white shadow-xl cursor-pointer tabular-nums"
             >
-              <div className="flex items-center gap-2 text-xs font-medium">
-                <ShoppingCart className="w-4 h-4" strokeWidth={1.5} />
-                <span>
-                  {cartDetails.totalItems} item{cartDetails.totalItems > 1 ? 's' : ''} •{' '}
-                  {formatMoney(cartDetails.grandTotal)}
-                </span>
+              <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center overflow-hidden shrink-0">
+                {cartDetails.items[0]?.product?.imageUrl ? (
+                  <img
+                    src={cartDetails.items[0].product.imageUrl}
+                    alt=""
+                    className="w-6 h-6 object-contain"
+                  />
+                ) : (
+                  <ShoppingCart className="w-4 h-4 text-[#0C831F]" strokeWidth={1.75} />
+                )}
               </div>
-              <span className="text-xs font-semibold flex items-center gap-1">
-                View Cart <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.5} />
-              </span>
+              <div className="text-left leading-tight pr-1">
+                <div className="text-xs font-bold">View cart</div>
+                <div className="text-[10px] text-white/90">
+                  {cartDetails.totalItems} item{cartDetails.totalItems > 1 ? 's' : ''}
+                </div>
+              </div>
+              <div className="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center">
+                <ChevronRight className="w-4 h-4" strokeWidth={2} />
+              </div>
             </button>
           )}
 
-          <nav className="pointer-events-auto bg-white/95 backdrop-blur-md border border-[#14181F]/10 rounded-full shadow-xl px-2 py-1.5 flex items-center justify-around gap-1">
+          <nav className="pointer-events-auto w-full bg-white/95 backdrop-blur-md border border-[#14181F]/10 rounded-full shadow-xl px-2 py-1.5 flex items-center justify-around gap-1">
             <button
               type="button"
               onClick={() => setView('home')}
