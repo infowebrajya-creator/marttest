@@ -9,16 +9,41 @@ export async function upsertInChunks(
   chunkSize = 200
 ): Promise<{ count: number; error?: string }> {
   if (!rows.length) return { count: 0 };
-  let uploaded = 0;
-  for (let i = 0; i < rows.length; i += chunkSize) {
-    const chunk = rows.slice(i, i + chunkSize);
-    const { error } = await client.from(table).upsert(chunk, { onConflict });
-    if (error) {
-      return { count: uploaded, error: `${table}: ${error.message}` };
-    }
-    uploaded += chunk.length;
+
+  // Deduplicate by conflict key (keep latest) so Postgres ON CONFLICT never hits duplicate-row error in same batch
+  const dedupedMap = new Map<string, Record<string, any>>();
+  for (const r of rows) {
+    const k = String(r[onConflict] ?? Math.random());
+    dedupedMap.set(k, r);
   }
-  return { count: uploaded };
+  const deduped = Array.from(dedupedMap.values());
+
+  let uploaded = 0;
+  const errors: string[] = [];
+
+  for (let i = 0; i < deduped.length; i += chunkSize) {
+    const chunk = deduped.slice(i, i + chunkSize);
+    const { error } = await client.from(table).upsert(chunk, { onConflict });
+    if (!error) {
+      uploaded += chunk.length;
+      continue;
+    }
+
+    // If a chunk fails (e.g., 1 bad row or duplicate SKU), fall back to row-by-row for just that chunk
+    for (const row of chunk) {
+      const singleRes = await client.from(table).upsert([row], { onConflict });
+      if (!singleRes.error) {
+        uploaded += 1;
+      } else if (errors.length < 3) {
+        errors.push(`${table} (${row.name || row.id || 'row'}): ${singleRes.error.message}`);
+      }
+    }
+  }
+
+  return {
+    count: uploaded,
+    error: errors.length > 0 ? errors.join(' | ') : undefined,
+  };
 }
 
 export async function fetchAllCloudRows(
