@@ -4,7 +4,7 @@ import {
   Printer, Receipt, FileText, CheckCircle2, Usb, Scissors, Zap, DollarSign, Info, Monitor,
   Volume2, VolumeX, Bluetooth, ShoppingBag, MessageCircle, Image as ImageIcon,
   ArrowLeft, ChevronRight, Settings, Sparkles, Key, Eye, EyeOff, ExternalLink, Keyboard,
-  ScanBarcode, Barcode, Tag, Lock
+  ScanBarcode, Barcode, Tag, Lock, Search
 } from 'lucide-react';
 import { Modal } from '../common/Modal';
 import { PinUnlockModal } from '../common/PinUnlockModal';
@@ -57,6 +57,8 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
   const { syncInvoicesWithSupabase: syncInvoices } = useSalesStore();
 
   const [activeTab, setActiveTab] = useState<'general' | 'online_store' | 'staff' | 'shop' | 'billing' | 'print' | 'hardware' | 'backup' | 'sound' | 'ai' | 'shortcuts' | null>(null);
+  const [toggleCategoryFilter, setToggleCategoryFilter] = useState<'all' | 'pos_billing' | 'tax_docs' | 'storefront' | 'delivery' | 'security_sound'>('all');
+  const [toggleSearch, setToggleSearch] = useState('');
   const { config: storeConfig, loadConfig: loadStoreConfig, saveConfig: saveStoreConfig } = useStorefrontConfigStore();
 
   useEffect(() => {
@@ -1009,19 +1011,335 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
 
           {/* Form Container */}
           <div className="bg-white border border-[#D8E1EC] rounded-2xl p-4 sm:p-6 text-xs shadow-xs">
-        {/* 0. GENERAL SETTINGS (ALL TOGGLES IN LIST FORM) */}
+        {/* 0. GENERAL SETTINGS (CATEGORIZED MASTER ON/OFF CONTROLS) */}
         {activeTab === 'general' && (
           <div className="max-w-4xl space-y-4">
-            <div className="border-b border-[#D8E1EC] pb-2">
-              <h3 className="text-sm font-extrabold text-[#172B4D] uppercase tracking-wider">
-                General Settings — All Controls & ON/OFF Toggles
-              </h3>
-              <p className="text-xs text-[#64748B] mt-0.5">
-                All billing rules, stock restrictions, SP sync, and POS toggles in one list. Changes sync automatically to Supabase.
-              </p>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
+              <div>
+                <h3 className="text-sm font-semibold text-[#0F172A]">
+                  All Software ON / OFF Controls
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Every POS, billing, tax, storefront, delivery, and security toggle organized by category.
+                </p>
+              </div>
+              <div className="relative w-full sm:w-64">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={toggleSearch}
+                  onChange={(e) => setToggleSearch(e.target.value)}
+                  placeholder="Search any setting..."
+                  className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/20"
+                />
+              </div>
             </div>
 
-            <div className="bg-white border border-[#D8E1EC] rounded-xl divide-y divide-[#E2E8F0] shadow-2xs overflow-hidden">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+              {([
+                { id: 'all', label: 'All Categories' },
+                { id: 'pos_billing', label: 'POS Billing & Cart' },
+                { id: 'tax_docs', label: 'Tax & Documents' },
+                { id: 'storefront', label: 'Online Storefront' },
+                { id: 'delivery', label: 'Checkout & Delivery' },
+                { id: 'security_sound', label: 'Security & Audio' },
+              ] as const).map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setToggleCategoryFilter(cat.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 cursor-pointer border transition-colors ${
+                    toggleCategoryFilter === cat.id
+                      ? 'bg-[#0F172A] text-white border-[#0F172A]'
+                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              ))}
+            </div>
+
+            {(() => {
+              const q = toggleSearch.trim().toLowerCase();
+              const toggleGroups: {
+                id: 'pos_billing' | 'tax_docs' | 'storefront' | 'delivery';
+                title: string;
+                items: {
+                  key: string;
+                  title: string;
+                  desc: string;
+                  checked: boolean;
+                  onToggle: (nextVal: boolean) => void;
+                }[];
+              }[] = [
+                {
+                  id: 'pos_billing',
+                  title: 'POS Billing & Cart',
+                  items: [
+                    {
+                      key: 'requireCustomerForBilling',
+                      title: 'Require Customer Details to Save Bill',
+                      desc: 'Require Customer Name and 10-digit Mobile Number before saving or printing any invoice.',
+                      checked: billingForm.requireCustomerForBilling !== false,
+                      onToggle: (v) => handleToggleBillingSetting('requireCustomerForBilling', v),
+                    },
+                    {
+                      key: 'restrictZeroStockBilling',
+                      title: 'Restrict Zero Stock Billing',
+                      desc: 'Block adding or billing products with 0 or insufficient stock in POS.',
+                      checked: billingForm.restrictZeroStockBilling === true,
+                      onToggle: (v) => handleToggleBillingSetting('restrictZeroStockBilling', v),
+                    },
+                    {
+                      key: 'quickSearchAdd',
+                      title: 'Fast Add Mode (Qty, Free, Rate & Remark Optional)',
+                      desc: 'Instantly add scanned/selected items to bill with Qty 1 and refocus search.',
+                      checked: billingForm.quickSearchAdd !== false,
+                      onToggle: (v) => handleToggleBillingSetting('quickSearchAdd', v),
+                    },
+                    {
+                      key: 'showQuickSettleButton',
+                      title: 'Show Quick Settle [F8] Button',
+                      desc: 'Show the Quick Settle [F8] modal button in the billing summary panel.',
+                      checked: billingForm.showQuickSettleButton === true,
+                      onToggle: (v) => handleToggleBillingSetting('showQuickSettleButton', v),
+                    },
+                    {
+                      key: 'enableMultipleBillingCarts',
+                      title: 'Multiple Billing Carts (Tabs)',
+                      desc: 'Show Billing Cart 1 / 2 / 3 tabs at the top of Invoicing to handle multiple customers at once.',
+                      checked: billingForm.enableMultipleBillingCarts !== false,
+                      onToggle: (v) => handleToggleBillingSetting('enableMultipleBillingCarts', v),
+                    },
+                    {
+                      key: 'updateSpFromSalesCart',
+                      title: 'Update Selling Price (SP) from Sales Cart',
+                      desc: 'Automatically update master product SP in database when rate is edited in sales cart.',
+                      checked: billingForm.updateSpFromSalesCart === true,
+                      onToggle: (v) => handleToggleBillingSetting('updateSpFromSalesCart', v),
+                    },
+                  ],
+                },
+                {
+                  id: 'tax_docs',
+                  title: 'Tax & Document Modes',
+                  items: [
+                    {
+                      key: 'showAdvancedModes',
+                      title: 'Show Specialized Document Modes',
+                      desc: 'Display Bill of Supply, Delivery Challan, and Estimate tabs on the counter toolbar.',
+                      checked: Boolean(billingForm.showAdvancedModes),
+                      onToggle: (v) => handleToggleBillingSetting('showAdvancedModes', v),
+                    },
+                    {
+                      key: 'enableBos',
+                      title: 'Enable Bill of Supply (BOS)',
+                      desc: 'Allow creating exempt / composition Bill of Supply invoices.',
+                      checked: Boolean(billingForm.enableBos),
+                      onToggle: (v) => handleToggleBillingSetting('enableBos', v),
+                    },
+                    {
+                      key: 'enableChallan',
+                      title: 'Enable Delivery Challan',
+                      desc: 'Allow creating non-taxable goods dispatch Delivery Challans.',
+                      checked: Boolean(billingForm.enableChallan),
+                      onToggle: (v) => handleToggleBillingSetting('enableChallan', v),
+                    },
+                    {
+                      key: 'enableEstimate',
+                      title: 'Enable Estimate / Quotation',
+                      desc: 'Allow creating non-posting Estimates and Quotations.',
+                      checked: Boolean(billingForm.enableEstimate),
+                      onToggle: (v) => handleToggleBillingSetting('enableEstimate', v),
+                    },
+                    {
+                      key: 'enableIgst',
+                      title: 'Enable Interstate IGST Checkbox',
+                      desc: 'Show IGST toggle on the billing counter for out-of-state GST invoices.',
+                      checked: billingForm.enableIgst !== false,
+                      onToggle: (v) => handleToggleBillingSetting('enableIgst', v),
+                    },
+                  ],
+                },
+                {
+                  id: 'storefront',
+                  title: 'Online Storefront & Visibility',
+                  items: [
+                    {
+                      key: 'isStoreOpen',
+                      title: 'Store Live / Open',
+                      desc: 'Master switch for /. When OFF, customers see your closed message and cannot order.',
+                      checked: storeConfig.isStoreOpen !== false,
+                      onToggle: async (v) => {
+                        const res = await saveStoreConfig({ isStoreOpen: v });
+                        onToast(res.success ? 'success' : 'error', `Store ${v ? 'Opened' : 'Closed'}`);
+                      },
+                    },
+                    {
+                      key: 'showHeroBanner',
+                      title: 'Hero Banner Section',
+                      desc: 'Show the top Hero Banner and editorial visual on the storefront home page.',
+                      checked: storeConfig.showHeroBanner !== false,
+                      onToggle: async (v) => {
+                        await saveStoreConfig({ showHeroBanner: v });
+                        onToast('success', `Hero Banner ${v ? 'ON' : 'OFF'}`);
+                      },
+                    },
+                    {
+                      key: 'showPromoCards',
+                      title: 'Quick Aisles / Promo Cards',
+                      desc: 'Show the promo cards row below the Hero Banner on the storefront.',
+                      checked: storeConfig.showPromoCards !== false,
+                      onToggle: async (v) => {
+                        await saveStoreConfig({ showPromoCards: v });
+                        onToast('success', `Promo Cards ${v ? 'ON' : 'OFF'}`);
+                      },
+                    },
+                    {
+                      key: 'showCategoriesGrid',
+                      title: 'Shop by Category Grid & Strip',
+                      desc: 'Show category tiles on Home, quick category strip on mobile, and Categories tab.',
+                      checked: storeConfig.showCategoriesGrid !== false,
+                      onToggle: async (v) => {
+                        await saveStoreConfig({ showCategoriesGrid: v });
+                        onToast('success', `Categories Grid ${v ? 'ON' : 'OFF'}`);
+                      },
+                    },
+                    {
+                      key: 'enableOrderAgain',
+                      title: 'Order Again Tab & 1-Tap Reorder',
+                      desc: 'Show the Order Again bottom-nav tab and 1-tap Reorder buttons on past orders.',
+                      checked: storeConfig.enableOrderAgain !== false,
+                      onToggle: async (v) => {
+                        await saveStoreConfig({ enableOrderAgain: v });
+                        onToast('success', `Order Again ${v ? 'ON' : 'OFF'}`);
+                      },
+                    },
+                    {
+                      key: 'showOutOfStockOnline',
+                      title: 'Show Out-of-Stock Products',
+                      desc: 'When ON, 0-stock items show as Sold out; when OFF, they are hidden from /.',
+                      checked: storeConfig.showOutOfStockOnline !== false,
+                      onToggle: async (v) => {
+                        await saveStoreConfig({ showOutOfStockOnline: v });
+                        onToast('success', `Out-of-Stock Visibility ${v ? 'ON' : 'OFF'}`);
+                      },
+                    },
+                  ],
+                },
+                {
+                  id: 'delivery',
+                  title: 'Online Checkout & Delivery',
+                  items: [
+                    {
+                      key: 'codEnabled',
+                      title: 'Cash on Delivery (COD) Checkout',
+                      desc: 'Allow customers to place Cash on Delivery orders from the online storefront.',
+                      checked: storeConfig.codEnabled !== false,
+                      onToggle: async (v) => {
+                        await saveStoreConfig({ codEnabled: v });
+                        onToast('success', `COD Checkout ${v ? 'ON' : 'OFF'}`);
+                      },
+                    },
+                    {
+                      key: 'geofenceEnabled',
+                      title: '5 km Vasudev Nagar Geofence',
+                      desc: 'Restrict online orders to Vasudev Nagar, Nagpur 5 km radius & allowed pincodes.',
+                      checked: storeConfig.geofenceEnabled !== false,
+                      onToggle: async (v) => {
+                        await saveStoreConfig({ geofenceEnabled: v });
+                        onToast('success', `5 km Geofence ${v ? 'ON' : 'OFF'}`);
+                      },
+                    },
+                    {
+                      key: 'enableIncomingOrderPopup',
+                      title: 'Incoming Order POS Popup & Chime',
+                      desc: 'Show real-time popup alert and play sound chime in POS when a new online order arrives.',
+                      checked: storeConfig.enableIncomingOrderPopup !== false,
+                      onToggle: async (v) => {
+                        await saveStoreConfig({ enableIncomingOrderPopup: v });
+                        onToast('success', `Incoming Order Popup ${v ? 'ON' : 'OFF'}`);
+                      },
+                    },
+                    {
+                      key: 'enablePackerPartnerFlow',
+                      title: 'Packer & Delivery Partner Workflow',
+                      desc: 'Enable Packer Station & Delivery Partner assignment workflow for online orders.',
+                      checked: storeConfig.enablePackerPartnerFlow !== false,
+                      onToggle: async (v) => {
+                        await saveStoreConfig({ enablePackerPartnerFlow: v });
+                        onToast('success', `Packer & Partner Flow ${v ? 'ON' : 'OFF'}`);
+                      },
+                    },
+                  ],
+                },
+              ];
+
+              return (
+                <div className="space-y-4">
+                  {toggleGroups
+                    .filter((g) => toggleCategoryFilter === 'all' || toggleCategoryFilter === g.id)
+                    .map((group) => {
+                      const visibleItems = q
+                        ? group.items.filter(
+                            (i) => i.title.toLowerCase().includes(q) || i.desc.toLowerCase().includes(q)
+                          )
+                        : group.items;
+                      if (visibleItems.length === 0) return null;
+                      const onCount = visibleItems.filter((i) => i.checked).length;
+                      return (
+                        <div key={group.id} className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                          <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                            <span className="text-xs font-semibold text-[#0F172A]">{group.title}</span>
+                            <span className="text-[11px] font-medium text-slate-500 tabular-nums">
+                              {onCount} / {visibleItems.length} ON
+                            </span>
+                          </div>
+                          <div className="divide-y divide-slate-100">
+                            {visibleItems.map((item) => (
+                              <div
+                                key={item.key}
+                                className="px-4 py-3 flex items-center justify-between gap-4 hover:bg-slate-50/70 transition-colors"
+                              >
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-sm font-medium text-[#0F172A]">{item.title}</span>
+                                    <span
+                                      className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
+                                        item.checked
+                                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                          : 'bg-slate-100 text-slate-600 border border-slate-200'
+                                      }`}
+                                    >
+                                      {item.checked ? 'ON' : 'OFF'}
+                                    </span>
+                                  </div>
+                                  <p className="text-xs text-slate-500 mt-0.5">{item.desc}</p>
+                                </div>
+                                <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                                  <input
+                                    type="checkbox"
+                                    checked={item.checked}
+                                    onChange={(e) => item.onToggle(e.target.checked)}
+                                    className="sr-only peer"
+                                  />
+                                  <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#1D4ED8]"></div>
+                                </label>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              );
+            })()}
+
+            {(toggleCategoryFilter === 'all' || toggleCategoryFilter === 'security_sound') && (
+            <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100 overflow-hidden">
+              <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200">
+                <span className="text-xs font-semibold text-[#0F172A]">Security, Audio &amp; Invoice Preferences</span>
+              </div>
               {/* PIN Lock Protection Row */}
               <div className="px-4 py-3.5 flex flex-wrap items-center justify-between gap-4 bg-[#F5F9FF]/70">
                 <div className="min-w-0">
@@ -1120,122 +1438,6 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                 </div>
               </div>
 
-              {[
-                {
-                  key: 'requireCustomerForBilling' as const,
-                  title: 'Require Customer Details to Save Bill',
-                  desc: 'Require Customer Name and 10-digit Mobile Number before saving or printing any invoice.',
-                  checked: billingForm.requireCustomerForBilling !== false,
-                  onLabel: 'ON',
-                  offLabel: 'OFF'
-                },
-                {
-                  key: 'restrictZeroStockBilling' as const,
-                  title: 'Restrict Zero Stock Billing',
-                  desc: 'Block adding or billing products with 0 or insufficient stock in POS.',
-                  checked: billingForm.restrictZeroStockBilling === true,
-                  onLabel: 'ON',
-                  offLabel: 'OFF'
-                },
-                {
-                  key: 'updateSpFromSalesCart' as const,
-                  title: 'Update Selling Price (SP) from Sales Cart',
-                  desc: 'Automatically update master product SP in database when rate is edited in sales cart.',
-                  checked: billingForm.updateSpFromSalesCart === true,
-                  onLabel: 'ON',
-                  offLabel: 'OFF'
-                },
-                {
-                  key: 'quickSearchAdd' as const,
-                  title: 'Fast Add Mode (Qty, Free, Rate & Remark Optional)',
-                  desc: 'Instantly add scanned/selected items to bill with Qty 1 and refocus search.',
-                  checked: billingForm.quickSearchAdd !== false,
-                  onLabel: 'ON',
-                  offLabel: 'OFF'
-                },
-                {
-                  key: 'showQuickSettleButton' as const,
-                  title: 'Show Quick Settle [F8] Button',
-                  desc: 'Show the Quick Settle [F8] modal button in the billing summary panel.',
-                  checked: billingForm.showQuickSettleButton === true,
-                  onLabel: 'ON',
-                  offLabel: 'OFF'
-                },
-                {
-                  key: 'enableMultipleBillingCarts' as const,
-                  title: 'Multiple Billing Carts (Tabs)',
-                  desc: 'Show Billing Cart 1 / 2 / 3 tabs at the top of Invoicing to handle multiple customers at once.',
-                  checked: billingForm.enableMultipleBillingCarts !== false,
-                  onLabel: 'ON',
-                  offLabel: 'OFF'
-                },
-                {
-                  key: 'showAdvancedModes' as const,
-                  title: 'Show Specialized Document Modes',
-                  desc: 'Display Bill of Supply, Delivery Challan, and Estimate tabs on the counter toolbar.',
-                  checked: Boolean(billingForm.showAdvancedModes),
-                  onLabel: 'ON',
-                  offLabel: 'OFF'
-                },
-                {
-                  key: 'enableBos' as const,
-                  title: 'Enable Bill of Supply (BOS)',
-                  desc: 'Allow creating exempt / composition Bill of Supply invoices.',
-                  checked: Boolean(billingForm.enableBos),
-                  onLabel: 'ON',
-                  offLabel: 'OFF'
-                },
-                {
-                  key: 'enableChallan' as const,
-                  title: 'Enable Delivery Challan',
-                  desc: 'Allow creating non-taxable goods dispatch Delivery Challans.',
-                  checked: Boolean(billingForm.enableChallan),
-                  onLabel: 'ON',
-                  offLabel: 'OFF'
-                },
-                {
-                  key: 'enableEstimate' as const,
-                  title: 'Enable Estimate / Quotation',
-                  desc: 'Allow creating non-posting Estimates and Quotations.',
-                  checked: Boolean(billingForm.enableEstimate),
-                  onLabel: 'ON',
-                  offLabel: 'OFF'
-                },
-                {
-                  key: 'enableIgst' as const,
-                  title: 'Enable Interstate IGST Checkbox',
-                  desc: 'Show IGST toggle on the billing counter for out-of-state GST invoices.',
-                  checked: billingForm.enableIgst !== false,
-                  onLabel: 'ON',
-                  offLabel: 'OFF'
-                }
-              ].map((item) => (
-                <div key={item.key} className="px-4 py-3.5 flex items-center justify-between gap-4 hover:bg-[#F8FAFC] transition-colors">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-extrabold text-[#172B4D]">{item.title}</span>
-                      <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase ${
-                        item.checked
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : 'bg-slate-100 text-slate-600 border border-slate-200'
-                      }`}>
-                        {item.checked ? item.onLabel : item.offLabel}
-                      </span>
-                    </div>
-                    <p className="text-xs text-[#64748B] mt-0.5">{item.desc}</p>
-                  </div>
-                  <label className="relative inline-flex items-center cursor-pointer shrink-0">
-                    <input
-                      type="checkbox"
-                      checked={item.checked}
-                      onChange={(e) => handleToggleBillingSetting(item.key, e.target.checked)}
-                      className="sr-only peer"
-                    />
-                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#2563EB]"></div>
-                  </label>
-                </div>
-              ))}
-
               {/* Default Invoice Type Row */}
               <div className="px-4 py-3.5 flex items-center justify-between gap-4 hover:bg-[#F8FAFC] transition-colors">
                 <div>
@@ -1325,6 +1527,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                 </label>
               </div>
             </div>
+            )}
           </div>
         )}
 
