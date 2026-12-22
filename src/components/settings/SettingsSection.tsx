@@ -1125,16 +1125,16 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
               const allPosOn = posOnCount === posKeys.length;
 
               return (
-                <div className="bg-slate-900 text-white rounded-xl p-4 space-y-3 border border-slate-800">
+                <div className="bg-[#F8FAFC] text-[#0F172A] rounded-xl p-4 space-y-3 border border-slate-200">
                   <div className="flex items-center justify-between gap-4">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold">Master Toggle — All Online Store Settings</span>
-                        <span className="text-[10px] px-2 py-0.5 rounded-full font-medium bg-white/10 text-emerald-300 border border-white/15">
+                        <span className="text-sm font-semibold text-[#0F172A]">Master Toggle — All Online Store Settings</span>
+                        <span className="text-[10px] px-2 py-0.5 rounded-full font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
                           {onlineOnCount} / {onlineKeys.length} ON
                         </span>
                       </div>
-                      <p className="text-xs text-slate-300 mt-0.5">
+                      <p className="text-xs text-slate-500 mt-0.5">
                         Turn ON or OFF all 10 Online Storefront, Checkout, Geofence, and Delivery toggles in one click.
                       </p>
                     </div>
@@ -1145,19 +1145,19 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                         onChange={(e) => void handleMasterToggleOnlineStore(e.target.checked)}
                         className="sr-only peer"
                       />
-                      <div className="w-12 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-6 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#0C831F]"></div>
+                      <div className="w-12 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-6 peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#0C831F]"></div>
                     </label>
                   </div>
 
-                  <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-4">
+                  <div className="pt-3 border-t border-slate-200 flex items-center justify-between gap-4">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-slate-100">Master Toggle — All POS, Tax &amp; Sound Settings</span>
-                        <span className="text-[10px] px-2 py-0.5 rounded-full font-medium bg-white/10 text-sky-300 border border-white/15">
+                        <span className="text-xs font-semibold text-[#0F172A]">Master Toggle — All POS, Tax &amp; Sound Settings</span>
+                        <span className="text-[10px] px-2 py-0.5 rounded-full font-medium bg-blue-50 text-[#1D4ED8] border border-blue-200">
                           {posOnCount} / {posKeys.length} ON
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
+                      <p className="text-[11px] text-slate-500 mt-0.5">
                         Turn ON or OFF all 12 POS Billing, Tax/Document Modes, and Sound toggles in one click (PIN Lock stays protected).
                       </p>
                     </div>
@@ -1168,7 +1168,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                         onChange={(e) => void handleMasterTogglePosAndSound(e.target.checked)}
                         className="sr-only peer"
                       />
-                      <div className="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#2563EB]"></div>
+                      <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#2563EB]"></div>
                     </label>
                   </div>
                 </div>
@@ -1190,7 +1190,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ onToast }) => 
                   onClick={() => setToggleCategoryFilter(cat.id)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium shrink-0 cursor-pointer border transition-colors ${
                     toggleCategoryFilter === cat.id
-                      ? 'bg-[#0F172A] text-white border-[#0F172A]'
+                      ? 'bg-[#2563EB] text-white border-[#2563EB]'
                       : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                   }`}
                 >
